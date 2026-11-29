@@ -184,7 +184,10 @@ async function sha256hex(text) {
 async function loginHash(env) {
   return env.APP_USER && env.APP_PASSWORD ? sha256hex(`${env.APP_USER}:${env.APP_PASSWORD}`) : LOGIN_HASH;
 }
-const sessionToken = async (env) => sha256hex("mms-session:" + (await loginHash(env)));
+// 日本時間の0時でリセット：トークンに日付を含め、Cookie も次の0時で切れる
+const jstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const secsToMidnight = () => 86400 - (Math.floor((Date.now() + 9 * 3600e3) / 1000) % 86400);
+const sessionToken = async (env) => sha256hex("mms-session:" + jstDay() + ":" + (await loginHash(env)));
 async function credentialsOk(env, id, pass) { return (await sha256hex(`${id}:${pass}`)) === (await loginHash(env)); }
 function getCookie(request, name) {
   const m = (request.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
@@ -244,7 +247,7 @@ async function checkAuth(request, env, url) {
   if (path === "/login" && request.method === "POST") {
     const f = await request.formData().catch(() => null);
     if (f && (await credentialsOk(env, String(f.get("id") || "").trim(), String(f.get("pw") || "")))) {
-      return new Response(null, { status: 303, headers: { location: "/", "set-cookie": `${SESSION_COOKIE}=${await sessionToken(env)}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax` } });
+      return new Response(null, { status: 303, headers: { location: "/", "set-cookie": `${SESSION_COOKIE}=${await sessionToken(env)}; Path=/; Max-Age=${secsToMidnight()}; HttpOnly; Secure; SameSite=Lax` } });
     }
     return new Response(LOGIN_PAGE("IDかパスワードが違います"), { status: 401, headers: { "content-type": "text/html; charset=utf-8" } });
   }
