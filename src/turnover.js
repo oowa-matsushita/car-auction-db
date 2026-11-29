@@ -349,7 +349,10 @@ export async function handleTurnover(request, env, url) {
           const sm = new Map(sf.map((x) => [x.slip_no, x]));
           for (const r of list) { const o = sm.get(r.slip_no) || {}; if (r.staff === undefined) r.staff = o.staff || null; if (r.grade === undefined) r.grade = o.grade || null; if (r.mileage === undefined) r.mileage = o.mileage ?? null; if (r.color === undefined) r.color = o.color || null; }
         }
-        stmts.push(db.prepare("DELETE FROM sales_items WHERE month = ? AND COALESCE(is_new, 0) = ?").bind(mo, isNew));
+        // append=1：月を丸ごと入れ替えず、ファイルの伝票だけ入れ替え／追加する（一部の日だけのCSV用）
+        if (url.searchParams.get("append") === "1") {
+          for (const r of list) if (r.slip_no) stmts.push(db.prepare("DELETE FROM sales_items WHERE month = ? AND slip_no = ? AND COALESCE(is_new, 0) = ?").bind(mo, r.slip_no, isNew));
+        } else stmts.push(db.prepare("DELETE FROM sales_items WHERE month = ? AND COALESCE(is_new, 0) = ?").bind(mo, isNew));
         for (const r of list) {
           stmts.push(db.prepare("INSERT INTO sales_items (month, slip_no, contract_date, delivery_date, car_name, price, discount, sales_amount, filename, stock_no, chassis_no, customer, channel, cost, is_new, staff, grade, mileage, color) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
             .bind(mo, r.slip_no, r.contract_date, r.delivery_date, r.car_name, r.price, r.discount, r.sales_amount, filename, r.stock_no, r.chassis_no, r.customer || null, salesChannel(r), r.cost, isNew, r.staff ?? null, r.grade ?? null, r.mileage ?? null, r.color ?? null));
