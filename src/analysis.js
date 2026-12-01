@@ -64,7 +64,8 @@ export async function handleAnalysis(request, env, url) {
       cars.set(key, c);
     }
     // 出力した日の前の日までを「済んだ日」とする（出力した日は途中なので使わない）
-    let through = `${month}-31`;
+    // 月が終わったあとに出力したCSVは、その月の末日までが入っている
+    let through = `${month}-${String(new Date(Date.UTC(Number(pm[1]), Number(pm[2]), 0)).getUTCDate()).padStart(2, "0")}`;
     if (om && `${om[1]}-${om[2]}` === month) through = `${month}-${String(Number(om[3]) - 1).padStart(2, "0")}`;
     const st = [db.prepare("DELETE FROM cs_cars WHERE month = ?").bind(month),
       db.prepare("INSERT INTO cs_months (month, through, cars) VALUES (?,?,?) ON CONFLICT(month) DO UPDATE SET through=excluded.through, cars=excluded.cars, uploaded_at=datetime('now','localtime')").bind(month, through, cars.size)];
