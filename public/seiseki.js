@@ -45,6 +45,7 @@ $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); })
 // 担当者の行を押すと、その人が販売した車の一覧を、行の下に開く
 $("sjBody").addEventListener("click", async (e) => {
   const tr = e.target.closest("tr.sj-row"); if (!tr) return;
+  if ($("sjSpan").value !== (sj.data.months[0] || "")) return; // 過去の月・期間はグラフを出さない（当月だけ）
   const st = tr.dataset.st;
   sj.open = sj.open === st ? null : st;
   drawSeiseki();
