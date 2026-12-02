@@ -558,6 +558,7 @@ function modelNameC(name, oem = false) {
     .replace(/アウトランダ(?!ー)/g, "アウトランダー").replace(/クラウンクロスオバ/g, "クラウンクロスオーバー").replace(/^NT100\s*クリッパー/, "クリッパートラック").replace(/^NV100\s*/, "")
     .replace(/\s+/g, " ").trim();
   for (let p = true; p;) { const t = s.replace(/\s*[(（][^()（）]*[)）]\s*$/, "").trim(); p = t !== s && t.length > 0; s = t; } // 後ろの（新型）などを外す
+  s = s.replace(/\s+[2-6](?:D|W|V|T|HB|BD)$/i, "").trim(); // 後ろのドア形状（5W・5D・4Wなど）は車種名ではない
   const series = MODEL_SERIES_C.find((x) => x.re.test(s));
   if (series) return series.name;
   for (let changed = true; changed;) {
