@@ -101,7 +101,14 @@ async function skChart(m) {
   if (sk.sel !== m) return;
   const key = modelKeyC(m.name), mm = tvHistory && tvHistory.models[key], pts = mm ? modelPoints(key) : [];
   if (!pts.length) { box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(m.name)}の回転率データがありません</div></div>`; return; }
-  box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div style="max-width:760px">${dualChartSvg(pts, 760, 240)}</div></div>`;
+  const last = [...pts].reverse().find((x) => x.rate != null || x.sold) || pts[pts.length - 1];
+  const w = last ? weatherOf(last) : null, fc = tvForecast && last && tvForecast.month === last.month && last.rate != null ? last.rate * tvForecast.factor : null;
+  const fcw = fc != null ? weatherOf({ ...last, rate: fc }) : null;
+  const wx = `<div class="sk-wx"><div class="sk-wx-t">回転率の天気</div>
+    <div class="sk-wx-big ${w && w.label === "台風" ? "wx-red" : ""}"><span>${w ? w.icon : "－"}</span><b>${w ? w.label : "判定なし"}</b></div>
+    <div class="sk-wx-n">${last ? monthLabel(last.month) + (fc != null ? "（途中）" : "") : ""}　回転率 <b>${last ? pct(last.rate) : "—"}</b>${fc != null ? `<br>着地予想 <b>${pct(fc)}</b>${fcw ? " " + fcw.icon + fcw.label : ""}` : ""}<br>台粗利 <b>${last ? man1(last.gross_avg) : "—"}</b>　月初在庫 ${last?.opening ?? 0}台・販売 ${last?.sold ?? 0}台</div>
+    <div class="sk-wx-m">${pts.map((x) => { const y = weatherOf(x); return `<div title="${h(monthLabel(x.month))} 回転率 ${pct(x.rate)}"><span>${y ? y.icon : "－"}</span><i>${Number(x.month.slice(5))}月</i></div>`; }).join("")}</div></div>`;
+  box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div class="sk-chart-row"><div class="sk-chart-g">${dualChartSvg(pts, 760, 240)}</div>${wx}</div></div>`;
 }
 function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else { $("skBtnGrid").classList.toggle("on", v === "grid"); $("skBtnPrice").classList.toggle("on", v === "price"); } }
 $("skBody").addEventListener("click", (e) => { const t = e.target.closest("th[data-sk]"); if (!t || !sk.sel) return; const so = sk.sort || (sk.sort = { k: "since", dir: -1 }); if (so.k === t.dataset.sk) so.dir = -so.dir; else { so.k = t.dataset.sk; so.dir = ["sn", "grade", "color"].includes(so.k) ? 1 : -1; } skShowPrice(sk.sel); });

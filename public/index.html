@@ -155,6 +155,11 @@
   body:has(#skSimilar .sk-card) .sk-scroll { max-height: 34vh; min-height: 140px; } body:has(#skSimilar .sk-card) .sk-scroll.sk-scroll-sim { max-height: 36vh; }
   .sk-scroll .sk-pr td { white-space: normal; overflow-wrap: anywhere; } .sk-scroll .sk-pr td.sk-id, .sk-scroll .sk-pr td:nth-child(6) { white-space: nowrap; } .sk-scroll .sk-pr td.sk-tt { overflow-wrap: anywhere; }
   #skSimilar .sk-card { border-top: 3px solid #f0a13a; }
+  .sk-chart-row { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; } .sk-chart-g { flex: 0 1 760px; min-width: 0; } .sk-chart-g svg { max-width: 100%; height: auto; }
+  .sk-wx { flex: 1 1 230px; min-width: 230px; background: #f3f8fb; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .sk-wx-t { font-size: 12px; font-weight: 700; color: #13234a; } .sk-wx-big { display: flex; align-items: center; gap: 12px; } .sk-wx-big span { font-size: 54px; line-height: 1; } .sk-wx-big b { font-size: 24px; color: #13234a; }
+  .sk-wx-n { font-size: 13px; color: #334; line-height: 1.7; } .sk-wx-n b { font-size: 15px; color: #0b6f78; }
+  .sk-wx-m { display: flex; gap: 12px; margin-top: auto; padding-top: 8px; border-top: 1px solid #dce6ee; } .sk-wx-m div { text-align: center; } .sk-wx-m span { font-size: 24px; display: block; } .sk-wx-m i { font-style: normal; font-size: 11px; color: #667; }
   .sk-ls td, .sk-ls th { white-space: nowrap; font-size: 12.5px; padding: 3px 9px 3px 6px !important; }
   .sk-chip { display: inline-block; background: #eef6f8; border-radius: 10px; padding: 1px 8px; margin: 1px 3px 1px 0; white-space: nowrap; }
   #tab-position { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #eef1f6; }
@@ -1168,6 +1173,6 @@ watchProgress();
 <script src="analysis.js"></script>
 <script src="seiseki.js"></script>
 <script src="position.js"></script>
-<script src="stock.js?v=1203p"></script>
+<script src="stock.js?v=1203q"></script>
 </body>
 </html>
