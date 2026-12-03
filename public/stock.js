@@ -84,6 +84,8 @@ function skShowGrid(m) {
 
 // ---- 表示の切り替え：色×グレード ／ 価格変更と反響 ----
 sk.view = "grid"; sk.ph = {};
+// 初年度「R08-07」→「R8.07」（令和8年7月）
+const skFr = (t) => { const x = /^([RHS])(\d{2})-(\d{2})/.exec(t || ""); return x ? `${x[1]}${Number(x[2])}.${x[3]}` : h(t || ""); };
 function skShow(m) {
   if (!sk.sel || sk.sel.name !== m.name) { sk.car = null; $("skPricePanel").innerHTML = ""; $("skSimilar").innerHTML = ""; }
   sk.sel = m;
@@ -198,7 +200,7 @@ async function skShowPrice(m) {
     const cut = c.ev.reduce((a, e) => a + (e.from - e.to), 0);
     return { r, c, buyD, last, since, stock, hist, cut };
   });
-  const SV = { sn: (x) => x.r[1], grade: (x) => x.r[3], color: (x) => x.r[4], km: (x) => x.r[5], buy: (x) => x.c.buy?.price, first: (x) => x.c.first, now: (x) => x.c.now ?? x.r[6], cnt: (x) => x.c.ev.length, since: (x) => x.since ?? x.stock, v: (x) => x.c.cs ? x.c.cs.v / Math.max(1, x.c.cs.days) : null, va: (x) => x.c.cs?.after ? x.c.cs.after.v / Math.max(1, x.c.cs.after.days) : null, q: (x) => x.c.cs?.q, f: (x) => x.c.cs?.f };
+  const SV = { sn: (x) => x.r[1], grade: (x) => x.r[3], fr: (x) => x.r[2], color: (x) => x.r[4], km: (x) => x.r[5], buy: (x) => x.c.buy?.price, first: (x) => x.c.first, now: (x) => x.c.now ?? x.r[6], cnt: (x) => x.c.ev.length, since: (x) => x.since ?? x.stock, v: (x) => x.c.cs ? x.c.cs.v / Math.max(1, x.c.cs.days) : null, va: (x) => x.c.cs?.after ? x.c.cs.after.v / Math.max(1, x.c.cs.after.days) : null, q: (x) => x.c.cs?.q, f: (x) => x.c.cs?.f };
   const so = sk.sort || (sk.sort = { k: "since", dir: -1 }), gv = SV[so.k];
   rows.sort((a, b) => { const x = gv(a), y = gv(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(y, "ja") : x - y) * so.dir; });
   const th = (k, label, right) => `<th data-sk="${k}" class="sk-sortable${so.k === k ? " on" : ""}" style="${right ? "text-align:right;" : ""}">${label}<i>${so.k === k ? (so.dir > 0 ? "▲" : "▼") : "⇅"}</i></th>`;
@@ -207,6 +209,7 @@ async function skShowPrice(m) {
     const avg = (v, d) => (v / Math.max(1, d)).toFixed(1);
     return `<tr data-sn="${h(r[1])}"><td class="sk-id">${h(r[1])}</td>
       <td>${h(r[3])}<div class="sk-sm">${h(r[4])}</div></td>
+      <td style="white-space:nowrap">${skFr(r[2])}</td>
       <td ${R}>${r[5] ?? ""}</td>
       <td ${R}>${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${c.buy.src === "inv" ? "月初在庫" : "仕入れ台帳"}</div>` : '<span style="color:#aab">―</span>'}</td>
       <td ${R}><b>${yen(c.now ?? r[6])}</b>${c.first && c.first !== (c.now ?? r[6]) ? `<div class="sk-sm">最初 ${yen(c.first)}</div>` : ""}</td>
@@ -218,7 +221,7 @@ async function skShowPrice(m) {
   }).join("");
   $("skBody").innerHTML = `<div class="sk-card sk-pwrap"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
     <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です（★はお気に入り登録数）。仕入価格は月初在庫の「仕入金額」を優先し、無いものは仕入れ台帳の落札価格です。</div>
-    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr>${th("sn", "在庫番号")}${th("grade", "グレード／色")}${th("km", "走行km", 1)}${th("buy", "仕入価格", 1)}${th("now", "現在価格", 1)}${th("since", "変更から", 1)}${th("cnt", "価格変更の履歴")}${th("v", "閲覧数/日<br><span class=\"sk-sm\">当月平均</span>", 1)}${th("va", "変更後<br>閲覧数/日", 1)}${th("q", "問合せ<br><span class=\"sk-sm\">★お気に入り</span>", 1)}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr>${th("sn", "在庫番号")}${th("grade", "グレード／色")}${th("fr", "年式")}${th("km", "走行km", 1)}${th("buy", "仕入価格", 1)}${th("now", "現在価格", 1)}${th("since", "変更から", 1)}${th("cnt", "価格変更の履歴")}${th("v", "閲覧数/日<br><span class=\"sk-sm\">当月平均</span>", 1)}${th("va", "変更後<br>閲覧数/日", 1)}${th("q", "問合せ<br><span class=\"sk-sm\">★お気に入り</span>", 1)}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 $("skPeriod").addEventListener("change", skLoadSold);
 $("skQ").addEventListener("input", skSuggest);
