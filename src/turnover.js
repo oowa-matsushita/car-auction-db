@@ -315,6 +315,36 @@ export async function handleTurnover(request, env, url) {
   }
 
   // 月初在庫CSVを取り込む（同じ月があれば入れ替え）
+  // 期間内に売れた台数（車種 → 色／グレード×色）。在庫タブの「売れた色」用
+  if (path === "/api/inventory/sold" && method === "GET") {
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from") || "") ? url.searchParams.get("from") : "2000-01-01";
+    const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
+    const cleanColor = (c) => norm(c).replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").trim() || "（色不明）";
+    const gradeNorm = (g, car) => {
+      let t = norm(g).split(/[■▼●★☆※◆◇□△▲]/)[0];
+      for (let p = true; p;) { const u = t.replace(/\s*[(（][^()（）]*[)）]/g, " "); p = u !== t; t = u; }
+      t = t.replace(/\b\d(?:\.\d)?\s*点/g, " ").replace(/中\d+/g, " ").replace(/\b\d{5,}\b/g, " ").replace(/\S*店/g, (x) => (/^(コンフォートP?|ファッション)/.test(x) ? x : " "));
+      t = t.replace(/\s+/g, " ").trim();
+      const c = norm(car); if (c && t.toUpperCase().startsWith(c.toUpperCase())) t = t.slice(c.length).trim();
+      const nm = modelName(c); if (nm && t.toUpperCase().startsWith(nm.toUpperCase())) t = t.slice(nm.length).trim();
+      return t.replace(/^[:：\-\s]+/, "") || "（グレード不明）";
+    };
+    const { results } = await db.prepare("SELECT car_name, grade, color, contract_date FROM sales_items WHERE contract_date >= ? AND COALESCE(channel,'') != 'exclude'").bind(from).all();
+    const models = {};
+    let withColor = 0;
+    for (const r of results) {
+      const name = modelName(norm(r.car_name));
+      const m = (models[name] ||= { n: 0, colors: {}, grades: {} });
+      m.n++;
+      if (r.color) withColor++;
+      const col = r.color ? cleanColor(r.color) : "（色不明）", gr = gradeNorm(r.grade, r.car_name);
+      m.colors[col] = (m.colors[col] || 0) + 1;
+      const g = (m.grades[gr] ||= { n: 0, colors: {} });
+      g.n++; g.colors[col] = (g.colors[col] || 0) + 1;
+    }
+    return json({ from, total: results.length, with_color: withColor, models });
+  }
+
   // 現在庫（検索用）：最新の月初在庫 − 今月の販売（型・走行距離で照合できた分）＋ 今月の仕入れ（仕入れ台帳）
   if (path === "/api/inventory/stock" && method === "GET") {
     const mo = (await db.prepare("SELECT month FROM inv_months WHERE item_count > 0 ORDER BY month DESC LIMIT 1").first())?.month;

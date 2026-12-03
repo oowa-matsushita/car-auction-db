@@ -14,7 +14,7 @@ async function skLoad() {
   sk.loading = true; $("skInfo").textContent = "読み込み中…";
   try { const res = await fetch("/api/inventory/stock"); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.data = d; }
   catch (e) { $("skInfo").textContent = "❌ 読み込めませんでした（" + e.message + "）"; sk.loading = false; return; }
-  sk.loading = false; skInfo(); $("skQ").focus();
+  sk.loading = false; skInfo(); $("skQ").focus(); skLoadSold();
 }
 function skInfo() {
   const d = sk.data; if (!d) return;
@@ -42,21 +42,46 @@ function skPick(i) {
   const m = sk.sug[i]; if (!m) return;
   $("skSug").hidden = true; $("skQ").value = m.name; skShow(m);
 }
+// ---- 売れた色（期間つき） ----
+const skFrom = (months) => { const d = new Date(Date.now() + 9 * 3600e3); if (months === 0) d.setUTCDate(1); else { d.setUTCMonth(d.getUTCMonth() - months); } return d.toISOString().slice(0, 10); };
+sk.sold = {};
+async function skLoadSold() {
+  const per = $("skPeriod").value, from = skFrom(Number(per));
+  if (!sk.sold[per]) {
+    try { const res = await fetch("/api/inventory/sold?from=" + from); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.sold[per] = d; }
+    catch (e) { sk.sold[per] = { models: {}, total: 0, with_color: 0, from, err: e.message }; }
+  }
+  if (sk.sel) skShow(sk.sel);
+}
 function skShow(m) {
   sk.sel = m;
-  const colors = new Map(); // 色ごとの合計
-  for (const g of m.grades) for (const [c, n] of g.colors) colors.set(c, (colors.get(c) || 0) + n);
-  const cols = [...colors].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  const sd = sk.sold[$("skPeriod").value], sm = sd && sd.models[m.name] || { n: 0, colors: {}, grades: {} };
+  const stockC = new Map(), soldC = new Map(Object.entries(sm.colors));
+  for (const g of m.grades) for (const [c, n] of g.colors) stockC.set(c, (stockC.get(c) || 0) + n);
+  const all = new Set([...stockC.keys(), ...soldC.keys()]);
+  const cols = [...all].sort((a, b) => ((soldC.get(b) || 0) - (soldC.get(a) || 0)) || ((stockC.get(b) || 0) - (stockC.get(a) || 0)));
+  const gmap = new Map(m.grades.map((g) => [g.grade, g]));
+  for (const k of Object.keys(sm.grades)) if (!gmap.has(k)) gmap.set(k, { grade: k, n: 0, colors: [] });
+  const grades = [...gmap.values()].sort((a, b) => ((sm.grades[b.grade]?.n || 0) + b.n) - ((sm.grades[a.grade]?.n || 0) + a.n));
   const cnt = (g, c) => (g.colors.find((x) => x[0] === c) || [0, 0])[1];
+  const sc = (g, c) => sm.grades[g.grade]?.colors[c] || 0;
+  const cell = (n, so) => `<td class="${n ? "has" : "nil"}">${n || ""}${so ? `<span class="sk-sold">売${so}</span>` : ""}</td>`;
   const matrix = `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
-    m.grades.map((g) => `<tr><td>${h(g.grade)}</td><td><b>${g.n}</b></td>${cols.map((c) => { const n = cnt(g, c); return `<td class="${n ? "has" : "nil"}">${n || ""}</td>`; }).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td><td><b>${m.n}</b></td>${cols.map((c) => `<td><b>${colors.get(c)}</b></td>`).join("")}</tr></tfoot></table></div>`;
+    grades.map((g) => `<tr><td>${h(g.grade)}</td>${cell(g.n, sm.grades[g.grade]?.n || 0).replace("<td", "<td style=\"font-weight:700\"")}${cols.map((c) => cell(cnt(g, c), sc(g, c))).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.n, sm.n)}${cols.map((c) => cell(stockC.get(c) || 0, soldC.get(c) || 0)).join("")}</tr></tfoot></table></div>`;
+  const known = sm.n - (soldC.get("（色不明）") || 0), mx = Math.max(1, ...cols.map((c) => soldC.get(c) || 0));
+  const bars = cols.filter((c) => c !== "（色不明）").slice(0, 10).map((c) => { const so = soldC.get(c) || 0, st = stockC.get(c) || 0;
+    return `<tr><td style="white-space:nowrap">${h(c)}</td><td style="width:260px"><div class="sk-bar" style="width:${Math.round(so / mx * 100)}%"></div></td><td style="text-align:right"><b>${so}</b>台</td><td style="text-align:right">${known ? Math.round(so / known * 100) : 0}%</td><td style="text-align:right;white-space:nowrap">在庫 <b>${st}</b>台${so && !st ? ' <span class="sk-chip" style="background:#fde8e8;color:#b00">在庫なし</span>' : ""}</td></tr>`; }).join("");
+  const per = $("skPeriod").selectedOptions[0].textContent;
+  const soldBox = !sd ? `<div class="sk-sub">売れた色を読み込み中…</div>` : sd.err ? `<div class="sk-sub">❌ 売上を読み込めませんでした（${h(sd.err)}）</div>`
+    : `<div class="sk-sub">売れた色（${h(per)}：${h(sd.from)}〜／${sm.n}台売れた${soldC.get("（色不明）") ? `、うち色不明 ${soldC.get("（色不明）")}台` : ""}）</div>${sm.n ? `<table class="sk-tb"><tbody>${bars}</tbody></table>` : '<div style="color:#667;font-size:13px">この期間の販売はありません</div>'}`;
   const yen = (v) => (v == null || v === "" ? "" : Number(v).toLocaleString());
   const list = `<div style="overflow-x:auto"><table class="sk-tb sk-ls"><thead><tr><th>仕入日</th><th>在庫番号</th><th>初年度</th><th>車名/グレード</th><th>ボディーカラー</th><th style="text-align:right">走行km</th><th style="text-align:right">予定価格</th><th>車台番号</th></tr></thead><tbody>${
     m.items.map((r) => `<tr><td>${h(r[0])}</td><td>${h(r[1])}</td><td>${h(r[2])}</td><td>${h(m.name)} : ${h(r[3])}${r[8] ? ' <span class="sk-chip" title="今月の仕入れ（仕入れ台帳）">仕入れ</span>' : ""}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td><td style="text-align:right">${yen(r[6])}</td><td>${h(r[7] || "")}</td></tr>`).join("")}</tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
-    <div class="sk-sub">グレード × 色の台数</div>${matrix}</div>
+    ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${matrix}</div>
     <div class="sk-card sk-wide"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div>${list}</div>`;
 }
+$("skPeriod").addEventListener("change", skLoadSold);
 $("skQ").addEventListener("input", skSuggest);
 $("skQ").addEventListener("focus", () => { if (!sk.sel && $("skQ").value) skSuggest(); });
 $("skQ").addEventListener("keydown", (e) => {

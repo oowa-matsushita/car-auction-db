@@ -128,6 +128,7 @@
   .sk-sub { font-size: 13px; font-weight: 700; color: #13234a; margin: 4px 0 6px; }
   .sk-wide { max-width: 1250px !important; }
   .sk-mx td, .sk-mx th { text-align: center !important; padding: 4px 8px !important; white-space: nowrap; } .sk-mx td:first-child, .sk-mx th:first-child { text-align: left !important; white-space: normal; min-width: 160px; } .sk-mx td.has { background: #e3f6f8; font-weight: 700; } .sk-mx tfoot td { border-top: 2px solid #13234a; border-bottom: 0; }
+  .sk-sold { display: block; font-size: 10.5px; font-weight: 700; color: #d2691e; margin-top: 1px; } .sk-bar { height: 14px; background: #f0a13a; border-radius: 3px; min-width: 2px; }
   .sk-ls td, .sk-ls th { white-space: nowrap; font-size: 12.5px; padding: 3px 9px 3px 6px !important; }
   .sk-chip { display: inline-block; background: #eef6f8; border-radius: 10px; padding: 1px 8px; margin: 1px 3px 1px 0; white-space: nowrap; }
   #tab-position { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #eef1f6; }
@@ -546,7 +547,7 @@
 <section class="tab" id="tab-stock" hidden>
   <div class="nw-top">
     <span style="font-size:16px;font-weight:700">📦 在庫</span>
-    <span style="flex:1"></span><span id="skInfo" style="font-size:12px;color:#c9e6ee"></span>
+    <span style="flex:1"></span><label style="font-size:12px;color:#c9e6ee;margin-right:12px">売れた色の期間 <select id="skPeriod"><option value="0">今月</option><option value="1">直近1か月</option><option value="2">直近2か月</option><option value="3" selected>直近3か月</option><option value="6">直近6か月</option><option value="12">直近12か月</option></select></label><span id="skInfo" style="font-size:12px;color:#c9e6ee"></span>
   </div>
   <div class="nw-body" id="skBodyWrap">
     <div class="sk-search"><input type="search" id="skQ" placeholder="🔍 車種を入力（例：BOX → N-BOX）" autocomplete="off"><div id="skSug" class="sk-sug" hidden></div></div>
