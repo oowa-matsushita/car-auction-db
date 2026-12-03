@@ -129,6 +129,8 @@
   .sk-wide { max-width: 1250px !important; }
   .sk-mx td, .sk-mx th { text-align: center !important; padding: 4px 8px !important; white-space: nowrap; } .sk-mx td:first-child, .sk-mx th:first-child { text-align: left !important; white-space: normal; min-width: 160px; } .sk-mx td.has { background: #e3f6f8; font-weight: 700; } .sk-mx tfoot td { border-top: 2px solid #13234a; border-bottom: 0; }
   .sk-sold { display: block; font-size: 10.5px; font-weight: 700; color: #d2691e; margin-top: 1px; } .sk-bar { height: 14px; background: #f0a13a; border-radius: 3px; min-width: 2px; }
+  .sk-views { display: flex; gap: 8px; max-width: 760px; margin: 6px auto 0; padding: 0 12px; } .sk-views button { flex: 1; font-size: 15px; font-weight: 700; padding: 10px; border: 2px solid #10b8c4; background: #fff; color: #13566b; border-radius: 10px; cursor: pointer; } .sk-views button.on { background: #10b8c4; color: #fff; }
+  .sk-sm { font-size: 10.5px; color: #778; font-weight: 400; } .sk-pr td { vertical-align: top; white-space: normal; }
   .sk-ls td, .sk-ls th { white-space: nowrap; font-size: 12.5px; padding: 3px 9px 3px 6px !important; }
   .sk-chip { display: inline-block; background: #eef6f8; border-radius: 10px; padding: 1px 8px; margin: 1px 3px 1px 0; white-space: nowrap; }
   #tab-position { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #eef1f6; }
@@ -551,6 +553,7 @@
   </div>
   <div class="nw-body" id="skBodyWrap">
     <div class="sk-search"><input type="search" id="skQ" placeholder="🔍 車種を入力（例：BOX → N-BOX）" autocomplete="off"><div id="skSug" class="sk-sug" hidden></div></div>
+    <div class="sk-views"><button id="skBtnGrid" class="on">🎨 色×グレード</button><button id="skBtnPrice">💴 価格変更と反響</button></div>
     <div id="skBody"></div>
   </div>
 </section>

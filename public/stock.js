@@ -53,7 +53,7 @@ async function skLoadSold() {
   }
   if (sk.sel) skShow(sk.sel);
 }
-function skShow(m) {
+function skShowGrid(m) {
   sk.sel = m;
   const sd = sk.sold[$("skPeriod").value], sm = sd && sd.models[m.name] || { n: 0, colors: {}, grades: {} };
   const stockC = new Map(), soldC = new Map(Object.entries(sm.colors));
@@ -80,6 +80,53 @@ function skShow(m) {
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
     ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${matrix}</div>
     <div class="sk-card sk-wide"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div>${list}</div>`;
+}
+
+// ---- 表示の切り替え：色×グレード ／ 価格変更と反響 ----
+sk.view = "grid"; sk.ph = {};
+function skShow(m) {
+  sk.sel = m;
+  $("skBtnGrid").classList.toggle("on", sk.view === "grid"); $("skBtnPrice").classList.toggle("on", sk.view === "price");
+  if (sk.view === "price") skShowPrice(m); else skShowGrid(m);
+}
+function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else { $("skBtnGrid").classList.toggle("on", v === "grid"); $("skBtnPrice").classList.toggle("on", v === "price"); } }
+$("skBtnGrid").addEventListener("click", () => skSetView("grid"));
+$("skBtnPrice").addEventListener("click", () => skSetView("price"));
+async function skShowPrice(m) {
+  const name = m.name;
+  if (!sk.ph[name]) {
+    $("skBody").innerHTML = `<div class="sk-card"><div class="sk-sub">価格変更の履歴を読み込み中…</div></div>`;
+    try { const res = await fetch("/api/inventory/pricehist?model=" + encodeURIComponent(name)); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.ph[name] = d; }
+    catch (e) { $("skBody").innerHTML = `<div class="sk-card"><div class="sk-sub">❌ 読み込めませんでした（${h(e.message)}）</div></div>`; return; }
+    if (sk.sel !== m || sk.view !== "price") return;
+  }
+  const d = sk.ph[name], by = new Map(d.cars.map((c) => [c.sn, c]));
+  const yen = (v) => (v == null ? "" : Number(v).toLocaleString());
+  const days = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 864e5);
+  const fromR = (t) => { const x = /^R(\d{2})-(\d{2})-(\d{2})$/.exec(t || ""); return x ? `${2018 + Number(x[1])}-${x[2]}-${x[3]}` : ""; };
+  const mmdd = (t) => `${Number(t.slice(5, 7))}/${Number(t.slice(8, 10))}`;
+  const rows = m.items.map((r) => {
+    const c = by.get(r[1]) || { ev: [], cs: null };
+    const buyD = fromR(r[0]), last = c.last || (c.ev.length ? c.ev[c.ev.length - 1].d : null);
+    const since = last ? days(last, d.today) : null, stock = buyD ? days(buyD, d.today) : null;
+    const hist = c.ev.length ? c.ev.map((e) => `${e.approx ? h(e.d.slice(0, 7).replace("-", "/") + "月初") : mmdd(e.d)} ${yen(e.from)}→${yen(e.to)}`).join("<br>") : '<span style="color:#889">変更なし</span>';
+    const cut = c.ev.reduce((a, e) => a + (e.from - e.to), 0);
+    return { r, c, buyD, last, since, stock, hist, cut };
+  }).sort((a, b) => ((b.since ?? b.stock ?? -1) - (a.since ?? a.stock ?? -1)));
+  const body = rows.map(({ r, c, buyD, last, since, stock, hist, cut }) => {
+    const cs = c.cs, af = cs && cs.after;
+    const resp = cs ? `閲覧 <b>${cs.v}</b> / 問合せ <b>${cs.q}</b> / ★ <b>${cs.f}</b><div class="sk-sm">${Number(cs.month.slice(5))}月 ${cs.days}日分${af ? `<br>変更後${af.days}日：閲覧 ${af.v} / 問合せ ${af.q} / ★ ${af.f}` : ""}</div>` : '<span style="color:#889">反響データなし</span>';
+    return `<tr><td>${h(r[1])}</td><td>${h(r[3])}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td>
+      <td style="text-align:right">${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${h(c.buy.date || "")}</div>` : '<span style="color:#aab">―</span>'}</td>
+      <td style="text-align:right">${yen(c.first)}${c.first_m ? `<div class="sk-sm">${Number(c.first_m.slice(5))}月初</div>` : ""}</td>
+      <td style="text-align:right"><b>${yen(c.now ?? r[6])}</b></td>
+      <td style="text-align:right">${c.ev.length ? `${c.ev.length}回${cut > 0 ? `<div class="sk-sm" style="color:#c0392b">−${yen(cut)}</div>` : cut < 0 ? `<div class="sk-sm">+${yen(-cut)}</div>` : ""}` : "0回"}</td>
+      <td style="text-align:right;white-space:nowrap">${last ? `<b>${since}日</b><div class="sk-sm">${h(last.length === 10 ? mmdd(last) : last)}</div>` : stock != null ? `<span style="color:#667">未変更</span><div class="sk-sm">仕入れから${stock}日</div>` : ""}</td>
+      <td style="white-space:nowrap;font-size:12px">${hist}</td><td style="font-size:12px">${resp}</td></tr>`;
+  }).join("");
+  $("skBody").innerHTML = `<div class="sk-card sk-wide"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
+    <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です。</div>
+    <div style="overflow-x:auto"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>在庫番号</th><th>グレード</th><th>色</th><th style="text-align:right">走行km</th><th style="text-align:right">仕入価格</th><th style="text-align:right">最初の価格</th><th style="text-align:right">現在価格</th><th style="text-align:right">変更</th><th style="text-align:right">変更から</th><th>変更履歴</th><th>反響（カーセンサー）</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 $("skPeriod").addEventListener("change", skLoadSold);
 $("skQ").addEventListener("input", skSuggest);

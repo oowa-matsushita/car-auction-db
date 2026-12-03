@@ -330,6 +330,70 @@ export async function handleTurnover(request, env, url) {
   }
 
   // 月初在庫CSVを取り込む（同じ月があれば入れ替え）
+  // 価格変更の履歴と反響（車種ごと）：月初在庫の予定価格の推移 ＋ カーセンサー反響CSVの日ごとの掲載価格
+  if (path === "/api/inventory/pricehist" && method === "GET") {
+    const name = url.searchParams.get("model") || "";
+    const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
+    const { results: ms } = await db.prepare("SELECT month FROM inv_months WHERE item_count > 0 ORDER BY month").all();
+    const months = ms.map((r) => r.month);
+    const { results: rows } = await db.prepare("SELECT month, stock_no, car_name, chassis_no, planned_price, color, mileage_km FROM inv_items WHERE planned_price > 0").all();
+    const cars = new Map(); // stock_no → {hist:[[month, price]], chassis, color, km, key}
+    for (const r of rows) {
+      if (modelName(norm(r.car_name)) !== name || !r.stock_no) continue;
+      const c = cars.get(r.stock_no) || cars.set(r.stock_no, { sn: r.stock_no, hist: [], chassis: r.chassis_no, color: r.color, km: r.mileage_km, key: modelKey(r.car_name) }).get(r.stock_no);
+      c.hist.push([r.month, r.planned_price]); if (r.chassis_no) c.chassis = r.chassis_no;
+    }
+    // 仕入れ台帳（落札価格・予定価格）
+    const { results: veh } = await db.prepare("SELECT control_no, car_name, auction_date, bid_price_man, planned_price_man, chassis_no, color, mileage_km FROM vehicles WHERE COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','')").all();
+    const vmap = new Map();
+    for (const v of veh) if (v.control_no && modelName(norm(v.car_name)) === name) { vmap.set(v.control_no, v); if (!cars.has(v.control_no) && v.planned_price_man) cars.set(v.control_no, { sn: v.control_no, hist: [], chassis: v.chassis_no, color: v.color, km: v.mileage_km, key: modelKey(v.car_name), vonly: true }); }
+    // カーセンサー反響（月ごと）：車種＋車台末番で結びつける
+    const { results: cm } = await db.prepare("SELECT month, through FROM cs_months ORDER BY month").all();
+    const tail = (c) => String(c || "").replace(/\D/g, "").slice(-3);
+    const byTail = new Map();
+    for (const c of cars.values()) { const t = tail(c.chassis); if (t.length === 3) (byTail.get(t) || byTail.set(t, []).get(t)).push(c); }
+    const sum = (a, from = 0) => (a || []).slice(from).reduce((x, y) => x + (y || 0), 0);
+    for (const m of cm) {
+      const { results: cs } = await db.prepare("SELECT model, color, chassis_tail, data FROM cs_cars WHERE month = ? AND model LIKE ?").bind(m.month, "%").all().catch(() => ({ results: [] }));
+      const nd = Number(m.through.slice(8)), mo0 = m.month;
+      for (const r of cs) {
+        if (modelName(norm(r.model)) !== name) continue;
+        const cand = (byTail.get(String(r.chassis_tail).padStart(3, "0")) || []).filter((c) => c.key === modelKey(r.model));
+        if (!cand.length) continue;
+        const c = cand.length === 1 ? cand[0] : cand.find((x) => norm(x.color).slice(0, 1) === norm(r.color).slice(0, 1)) || cand[0];
+        const d = JSON.parse(r.data); const cut = (a) => (a || []).slice(0, nd);
+        (c.cs ||= []).push({ month: mo0, p: cut(d.p), v: cut(d.v), q: cut(d.q), f: cut(d.f), t: cut(d.t), m: cut(d.m) });
+      }
+    }
+    const lastM = months[months.length - 1];
+    const out = [];
+    for (const c of cars.values()) {
+      c.hist.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      const ev = [];
+      // 月初在庫どうしを比べた変更（日にちは分からないので、後の月の月初としておく）
+      const csMonths = new Set((c.cs || []).map((x) => x.month));
+      for (let i = 1; i < c.hist.length; i++) if (c.hist[i][1] !== c.hist[i - 1][1] && !csMonths.has(c.hist[i - 1][0])) ev.push({ d: c.hist[i][0] + "-01", from: c.hist[i - 1][1], to: c.hist[i][1], approx: true });
+      let cur = null, v = 0, q = 0, f = 0, lastChg = null;
+      for (const x of (c.cs || []).sort((a, b) => (a.month < b.month ? -1 : 1))) {
+        let prev = null;
+        for (let i = 0; i < x.p.length; i++) { const pv = x.p[i]; if (pv == null) continue; if (prev != null && pv !== prev) ev.push({ d: `${x.month}-${String(i + 1).padStart(2, "0")}`, from: prev, to: pv, approx: false }); prev = pv; cur = pv; }
+      }
+      ev.sort((a, b) => (a.d < b.d ? -1 : 1));
+      if (ev.length) lastChg = ev[ev.length - 1].d;
+      // 反響：最新のCSVの月の合計と、最後の価格変更より後の合計
+      let cs = null;
+      if (c.cs && c.cs.length) {
+        const x = c.cs[c.cs.length - 1];
+        cs = { month: x.month, v: sum(x.v), q: sum(x.q), f: sum(x.f), tel: sum(x.t), mail: sum(x.m), days: x.p.filter((a) => a != null).length };
+        if (lastChg && lastChg.slice(0, 7) === x.month) { const k = Number(lastChg.slice(8)) - 1; cs.after = { days: x.p.length - k, v: sum(x.v, k), q: sum(x.q, k), f: sum(x.f, k) }; }
+      }
+      const vh = vmap.get(c.sn);
+      out.push({ sn: c.sn, first: c.hist[0] ? c.hist[0][1] : null, first_m: c.hist[0] ? c.hist[0][0] : null, now: cur ?? (c.hist.length ? c.hist[c.hist.length - 1][1] : (vh && vh.planned_price_man ? Math.round(vh.planned_price_man * 10000) : null)),
+        buy: vh ? { price: Math.round(vh.bid_price_man * 10000), plan: vh.planned_price_man ? Math.round(vh.planned_price_man * 10000) : null, date: vh.auction_date } : null, ev, last: lastChg, cs });
+    }
+    return json({ model: name, months, last_month: lastM, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), cars: out });
+  }
+
   // 期間内に売れた台数（車種 → 色／グレード×色）。在庫タブの「売れた色」用
   if (path === "/api/inventory/sold" && method === "GET") {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from") || "") ? url.searchParams.get("from") : "2000-01-01";
