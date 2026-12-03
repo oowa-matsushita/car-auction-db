@@ -130,7 +130,10 @@ function skPickCar(sn) {
 }
 
 // ---- 地域の似た車両（カーセンサー掲載）を価格順に並べる ----
-sk.sim = { pref: "", ydiff: 2, kmw: "auto", gradeOnly: false };
+sk.sim = { pref: "", ydiff: 2, kmw: "auto", gradeOnly: false, color: "" };
+// 色の系統（カーセンサーの色名も、この車の色名も、同じ系統にまとめる）
+const SK_COLORS = [["ツートン", ["ツートン", "2トーン", "ツートーン", "２トーン"]], ["白", ["白", "ホワイト", "パール"]], ["黒", ["黒", "ブラック"]], ["グレー・シルバー", ["灰", "グレー", "ガンメタ", "銀", "シルバー", "チタン"]], ["赤", ["赤", "レッド", "ワイン", "ボルドー", "マルーン"]], ["青", ["青", "ブルー", "紺", "ネイビー", "水色", "ターコイズ"]], ["緑", ["緑", "グリーン", "カーキ"]], ["黄", ["黄", "イエロー"]], ["茶・ベージュ", ["茶", "ブラウン", "ベージュ", "ゴールド", "金", "アイボリー", "クリーム", "ブロンズ"]], ["オレンジ", ["橙", "オレンジ"]], ["紫・ピンク", ["紫", "パープル", "ムラサキ", "ピンク"]]];
+const skColorGroup = (c) => { const t = String(c || "").normalize("NFKC").toUpperCase(); for (const [g, ks] of SK_COLORS) if (ks.some((k) => t.includes(k.toUpperCase()))) return g; return t ? "その他" : "不明"; };
 function skSimilar(r) {
   const m = sk.sel, box = $("skSimilar"); if (!m || !r) return;
   const fr = /^R(\d{2})/.exec(r[2] || ""), year = fr ? 2018 + Number(fr[1]) : null, km = Number(r[5]) || 0;
@@ -144,15 +147,19 @@ function skSimilar(r) {
   const ctl = `<div class="sk-sim-ctl"><label>地域<select data-s="pref"><option value="">東海4県すべて</option><option value="aichi">愛知</option><option value="shizuoka">静岡</option><option value="kanagawa">神奈川</option><option value="gifu">岐阜</option></select></label>
     <label>年式<select data-s="ydiff"><option value="0">同じ年式</option><option value="1">±1年</option><option value="2">±2年</option><option value="3">±3年</option></select></label>
     <label>走行距離<select data-s="kmw"><option value="tight">近い（±30%）</option><option value="auto">やや近い（±50%）</option><option value="all">問わない</option></select></label>
-    <label class="sk-ck"><input type="checkbox" data-s="gradeOnly">同じグレード（ほぼ同じを含む）だけ</label></div>`;
+    <span id="skSimColorWrap"></span><label class="sk-ck"><input type="checkbox" data-s="gradeOnly">同じグレード（ほぼ同じを含む）だけ</label></div>`;
   box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">地域の似た車両（カーセンサー掲載・価格の安い順）　<span style="font-weight:400;color:#667">${h(m.name)} ${h(r[3])}・${year ? year + "年式" : ""}・${km.toLocaleString()}km</span></div>${ctl}<div id="skSimBody" class="sk-sim-body">読み込み中…</div></div>`;
   box.querySelectorAll("select[data-s]").forEach((el) => { el.value = String(S[el.dataset.s]); el.onchange = () => { S[el.dataset.s] = el.value; skSimilar(r); }; });
   box.querySelectorAll("input[data-s]").forEach((el) => { el.checked = S.gradeOnly; el.onchange = () => { S.gradeOnly = el.checked; skSimilar(r); }; });
-  fetch("/tracker/api/similar?" + qs).then((x) => x.json()).then((d) => {
-    if (token !== sk.simTok) return;
+  const myGroup = skColorGroup(r[4]);
+  const draw = (d) => {
     const body = $("skSimBody"); if (!body) return;
     if (d.error) { body.textContent = "❌ " + d.error; return; }
-    let rows = d.rows.filter((x) => !S.gradeOnly || x.g);
+    const cnt = {}; for (const x of d.rows) { const g = skColorGroup(x.color); cnt[g] = (cnt[g] || 0) + 1; }
+    const sel = S.color === "same" ? myGroup : S.color;
+    let rows = d.rows.filter((x) => (!S.gradeOnly || x.g) && (!sel || skColorGroup(x.color) === sel));
+    const colorSel = `<label>色<select id="skSimColor"><option value="">問わない</option><option value="same">この車と同じ系統（${h(myGroup)}）</option>${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([g, n]) => `<option value="${h(g)}">${h(g)}（${n}台）</option>`).join("")}</select></label>`;
+    $("skSimColorWrap").innerHTML = colorSel; $("skSimColor").value = S.color; $("skSimColor").onchange = (e) => { S.color = e.target.value; draw(d); };
     const myMan = mine ? mine / 10000 : null;
     const list = rows.map((x) => ({ ...x, mine: false }));
     if (myMan != null) list.push({ mine: true, price: myMan, year, km, title: `${m.name} ${r[3]}`, shop: "この車", color: r[4] });
@@ -162,7 +169,8 @@ function skSimilar(r) {
     const trs = list.slice(0, 150).map((x, i) => x.mine ? `<tr class="sk-me"><td>${i + 1}</td><td><b>${x.price.toFixed(1)}</b></td><td>${x.year ?? ""}</td><td style="text-align:right">${(x.km || 0).toLocaleString()}</td><td>${h(x.color || "")}</td><td colspan="3"><b>▶ この車</b>　${h(x.title)}</td></tr>`
       : `<tr><td>${i + 1}</td><td><b>${x.price.toFixed(1)}</b>${x.total && x.total !== x.price ? `<div class="sk-sm">総額 ${x.total}</div>` : ""}</td><td>${x.year ?? ""}</td><td style="text-align:right">${(x.km || 0).toLocaleString()}</td><td>${h(x.color || "")}</td><td>${h(x.shop || "")}<div class="sk-sm">${h({ aichi: "愛知", shizuoka: "静岡", kanagawa: "神奈川", gifu: "岐阜" }[x.pref] || "")} ${h(x.city || "")}</div></td><td class="sk-tt"><a href="https://www.carsensor.net/usedcar/detail/${h(x.id)}/index.html" target="_blank" rel="noopener">${h(x.title.slice(0, 60))}</a>${x.g ? ` <span class="sk-chip">${x.g === 2 ? "同グレード" : "ほぼ同じ"}</span>` : ""}</td><td style="text-align:right">${x.chg ? x.chg + "回" : ""}</td></tr>`).join("");
     body.innerHTML = rows.length ? `${head}<div class="sk-scroll sk-scroll-sim"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>順位</th><th style="text-align:right">本体価格<br>万円</th><th>年式</th><th style="text-align:right">走行km</th><th>色</th><th>店舗</th><th>車名・グレード</th><th style="text-align:right">値下げ</th></tr></thead><tbody>${trs}</tbody></table></div><div class="sk-sm" style="margin-top:4px">掲載中 ${rows.length}台（先頭150台まで表示）。カーセンサーの全掲載クロールに基づく数字で、東海4県の取り込みが終わっていない県は台数が少なめです。</div>` : "条件に合う掲載車がありません。年式・走行距離の幅を広げてください。";
-  }).catch((e) => { const b = $("skSimBody"); if (b) b.textContent = "❌ 読み込めませんでした（" + e.message + "）"; });
+  };
+  fetch("/tracker/api/similar?" + qs).then((x) => x.json()).then((d) => { if (token !== sk.simTok) return; sk.simData = d; draw(d);   }).catch((e) => { const b = $("skSimBody"); if (b) b.textContent = "❌ 読み込めませんでした（" + e.message + "）"; });
 }
 const yen2 = (v) => Number(v).toLocaleString();
 const med = (a) => { if (!a.length) return "―"; const b = [...a].sort((x, y) => x - y), k = b.length >> 1; return (b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2).toFixed(1); };
