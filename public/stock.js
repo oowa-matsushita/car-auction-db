@@ -94,6 +94,22 @@ function skShow(m) {
   skChart(m);
 }
 // 車種を入れたら、回転率と台粗利のグラフを出す（仕入れ台帳のマウスオーバーと同じもの）
+// 東海4県の掲載数と落品数（カーセンサーの全掲載クロール＋サイトマップの差分から）
+async function skPrefStats(m) {
+  const box = $("skPs"); if (!box) return;
+  try {
+    const res = await fetch("/tracker/api/prefstats?model=" + encodeURIComponent(m.name)); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status);
+    if (sk.sel !== m || !$("skPs")) return;
+    const N = { aichi: "愛知", shizuoka: "静岡", kanagawa: "神奈川", gifu: "岐阜" }, f = (v) => Number(v).toLocaleString();
+    const sum = (o, k) => d.prefs.reduce((a, p) => a + o[p][k], 0);
+    const rate = (o) => { const n = o.live + o.rem7; return n ? (o.rem7 / n * 100).toFixed(1) + "%" : "―"; };
+    const row = (label, a, b) => `<tr><td>${label}</td><td>${f(a.live)}</td><td>${f(a.rem7)}</td><td class="sk-ps-m">${f(b.live)}</td><td class="sk-ps-m">${f(b.rem7)}</td><td class="sk-ps-m">${rate(b)}</td></tr>`;
+    const tot = (o) => ({ live: sum(o, "live"), rem7: sum(o, "rem7") });
+    const nat = d.nation && d.nation[0];
+    box.innerHTML = `<div class="sk-wx-t">東海4県の掲載数と落品数</div><table class="sk-ps-t"><thead><tr><th></th><th colspan="2">全車種</th><th colspan="3" class="sk-ps-m">${h(m.name)}</th></tr><tr><th></th><th>掲載</th><th>落品<i>7日</i></th><th class="sk-ps-m">掲載</th><th class="sk-ps-m">落品<i>7日</i></th><th class="sk-ps-m">落品率</th></tr></thead><tbody>${d.prefs.map((p) => row(N[p], d.all[p], d.mine ? d.mine[p] : { live: 0, rem7: 0 })).join("")}</tbody><tfoot>${row("東海計", tot(d.all), d.mine ? tot(d.mine) : { live: 0, rem7: 0 })}</tfoot></table>
+      <div class="sk-sm">落品率＝落品÷（掲載＋落品）。落品はカーセンサーの掲載から消えた台数（直近7日）。静岡・神奈川・岐阜は取り込み直後のため、落品は明日以降の更新から増えていきます。${nat ? `全国は ${nat.day.slice(5)} 時点で掲載 ${f(nat.total)}台、この日の落品 ${f(nat.gone)}台。` : ""}</div>`;
+  } catch (e) { box.textContent = "❌ 集計できませんでした（" + e.message + "）"; }
+}
 async function skChart(m) {
   const box = $("skChart");
   if (sk.chartFor === m.name && box.innerHTML) return;
@@ -110,7 +126,8 @@ async function skChart(m) {
     <div class="sk-wx-big ${w && w.label === "台風" ? "wx-red" : ""}"><span>${w ? w.icon : "－"}</span><b>${w ? w.label : "判定なし"}</b></div>
     <div class="sk-wx-n">${last ? monthLabel(last.month) + (fc != null ? "（途中）" : "") : ""}　回転率 <b>${last ? pct(last.rate) : "—"}</b>${fc != null ? `<br>着地予想 <b>${pct(fc)}</b>${fcw ? " " + fcw.icon + fcw.label : ""}` : ""}<br>台粗利 <b>${last ? man1(last.gross_avg) : "—"}</b>　月初在庫 ${last?.opening ?? 0}台・販売 ${last?.sold ?? 0}台</div>
     <div class="sk-wx-m">${pts.map((x) => { const y = weatherOf(x); return `<div title="${h(monthLabel(x.month))} 回転率 ${pct(x.rate)}"><span>${y ? y.icon : "－"}</span><i>${Number(x.month.slice(5))}月</i></div>`; }).join("")}</div></div>`;
-  box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div class="sk-chart-row"><div class="sk-chart-g">${dualChartSvg(pts, 760, 240)}</div>${wx}</div></div>`;
+  box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div class="sk-chart-row"><div class="sk-chart-g">${dualChartSvg(pts, 400, 126)}</div>${wx}<div class="sk-ps" id="skPs">掲載数と落品数を集計中…</div></div></div>`;
+  skPrefStats(m);
 }
 function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else { $("skBtnGrid").classList.toggle("on", v === "grid"); $("skBtnPrice").classList.toggle("on", v === "price"); } }
 $("skBody").addEventListener("click", (e) => { const t = e.target.closest("th[data-sk]"); if (!t || !sk.sel) return; const so = sk.sort || (sk.sort = { k: "since", dir: -1 }); if (so.k === t.dataset.sk) so.dir = -so.dir; else { so.k = t.dataset.sk; so.dir = ["sn", "grade", "color"].includes(so.k) ? 1 : -1; } skShowPrice(sk.sel); });
