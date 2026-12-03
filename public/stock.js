@@ -147,21 +147,23 @@ async function skShowPrice(m) {
   const so = sk.sort || (sk.sort = { k: "since", dir: -1 }), gv = SV[so.k];
   rows.sort((a, b) => { const x = gv(a), y = gv(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(y, "ja") : x - y) * so.dir; });
   const th = (k, label, right) => `<th data-sk="${k}" class="sk-sortable${so.k === k ? " on" : ""}" style="${right ? "text-align:right;" : ""}">${label}<i>${so.k === k ? (so.dir > 0 ? "▲" : "▼") : "⇅"}</i></th>`;
-  const body = rows.map(({ r, c, buyD, last, since, stock, hist, cut }) => {
-    const cs = c.cs, af = cs && cs.after;
-    const na = '<td style="color:#aab;text-align:right">―</td>';
-    const resp = cs ? `<td style="text-align:right"><b style="font-size:14px">${(cs.v / Math.max(1, cs.days)).toFixed(1)}</b><div class="sk-sm">${cs.days}日で計${cs.v}</div></td><td style="text-align:right">${af ? `<b style="font-size:14px">${(af.v / Math.max(1, af.days)).toFixed(1)}</b><div class="sk-sm">${af.days}日で${af.v}</div>` : '<span style="color:#aab">―</span>'}</td><td style="text-align:right">${cs.q}</td><td style="text-align:right">${cs.f}</td>` : na + na + na + na;
-    return `<tr data-sn="${h(r[1])}"><td>${h(r[1])}</td><td>${h(r[3])}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td>
-      <td style="text-align:right">${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${c.buy.src === "inv" ? "月初在庫" : "仕入れ台帳"}</div>` : '<span style="color:#aab">―</span>'}</td>
-      <td style="text-align:right">${yen(c.first)}${c.first_m ? `<div class="sk-sm">${Number(c.first_m.slice(5))}月初</div>` : ""}</td>
-      <td style="text-align:right"><b>${yen(c.now ?? r[6])}</b></td>
-      <td style="text-align:right">${c.ev.length ? `${c.ev.length}回${cut > 0 ? `<div class="sk-sm" style="color:#c0392b">−${yen(cut)}</div>` : cut < 0 ? `<div class="sk-sm">+${yen(-cut)}</div>` : ""}` : "0回"}</td>
-      <td style="text-align:right;white-space:nowrap">${last ? `<b>${since}日</b><div class="sk-sm">${h(last.length === 10 ? mmdd(last) : last)}</div>` : stock != null ? `<span style="color:#667">未変更</span><div class="sk-sm">仕入${stock}日</div>` : ""}</td>
-      <td style="font-size:11px;width:120px;max-width:120px">${hist}</td>${resp}</tr>`;
+  const body = rows.map(({ r, c, last, since, stock, hist, cut }) => {
+    const cs = c.cs, af = cs && cs.after, R = 'style="text-align:right"';
+    const avg = (v, d) => (v / Math.max(1, d)).toFixed(1);
+    return `<tr data-sn="${h(r[1])}"><td class="sk-id">${h(r[1])}</td>
+      <td>${h(r[3])}<div class="sk-sm">${h(r[4])}</div></td>
+      <td ${R}>${r[5] ?? ""}</td>
+      <td ${R}>${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${c.buy.src === "inv" ? "月初在庫" : "仕入れ台帳"}</div>` : '<span style="color:#aab">―</span>'}</td>
+      <td ${R}><b>${yen(c.now ?? r[6])}</b>${c.first && c.first !== (c.now ?? r[6]) ? `<div class="sk-sm">最初 ${yen(c.first)}</div>` : ""}</td>
+      <td ${R}>${last ? `<b>${since}日</b><div class="sk-sm">${h(last.length === 10 ? mmdd(last) : last)}</div>` : stock != null ? `<span style="color:#667">未変更</span><div class="sk-sm">仕入${stock}日</div>` : ""}</td>
+      <td class="sk-hist">${c.ev.length ? `<b>${c.ev.length}回</b>${cut > 0 ? ` <span style="color:#c0392b">−${yen(cut)}</span>` : cut < 0 ? ` <span>+${yen(-cut)}</span>` : ""}<div class="sk-sm" style="color:#334">${hist}</div>` : '<span style="color:#889">変更なし</span>'}</td>
+      <td ${R}>${cs ? `<b>${avg(cs.v, cs.days)}</b><div class="sk-sm">${cs.days}日で計${cs.v}</div>` : '<span style="color:#aab">―</span>'}</td>
+      <td ${R}>${af ? `<b>${avg(af.v, af.days)}</b><div class="sk-sm">${af.days}日で${af.v}</div>` : '<span style="color:#aab">―</span>'}</td>
+      <td ${R}>${cs ? `${cs.q}<span class="sk-sm"> 件</span><div class="sk-sm">★${cs.f}</div>` : '<span style="color:#aab">―</span>'}</td></tr>`;
   }).join("");
   $("skBody").innerHTML = `<div class="sk-card sk-pwrap"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
-    <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です。仕入価格は月初在庫の「仕入金額」を優先し、無いものは仕入れ台帳の落札価格です。</div>
-    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr>${th("sn", "在庫番号")}${th("grade", "グレード")}${th("color", "色")}${th("km", "走行km", 1)}${th("buy", "仕入価格", 1)}${th("first", "最初価格", 1)}${th("now", "現在価格", 1)}${th("cnt", "変更", 1)}${th("since", "変更から", 1)}<th>履歴</th>${th("v", "閲覧数/日<br><span class=\"sk-sm\">当月平均</span>", 1)}${th("va", "変更後<br>閲覧数/日", 1)}${th("q", "問合せ", 1)}${th("f", "お気に入り<br>登録数", 1)}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+    <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です（★はお気に入り登録数）。仕入価格は月初在庫の「仕入金額」を優先し、無いものは仕入れ台帳の落札価格です。</div>
+    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr>${th("sn", "在庫番号")}${th("grade", "グレード／色")}${th("km", "走行km", 1)}${th("buy", "仕入価格", 1)}${th("now", "現在価格", 1)}${th("since", "変更から", 1)}${th("cnt", "価格変更の履歴")}${th("v", "閲覧数/日<br><span class=\"sk-sm\">当月平均</span>", 1)}${th("va", "変更後<br>閲覧数/日", 1)}${th("q", "問合せ<br><span class=\"sk-sm\">★お気に入り</span>", 1)}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 $("skPeriod").addEventListener("change", skLoadSold);
 $("skQ").addEventListener("input", skSuggest);
