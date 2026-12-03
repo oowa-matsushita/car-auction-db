@@ -315,6 +315,43 @@ export async function handleTurnover(request, env, url) {
   }
 
   // 月初在庫CSVを取り込む（同じ月があれば入れ替え）
+  // 現在庫（検索用）：最新の月初在庫 − 今月の販売（型・走行距離で照合できた分）＋ 今月の仕入れ（仕入れ台帳）
+  if (path === "/api/inventory/stock" && method === "GET") {
+    const mo = (await db.prepare("SELECT month FROM inv_months WHERE item_count > 0 ORDER BY month DESC LIMIT 1").first())?.month;
+    if (!mo) return json({ error: "月初在庫がまだ取り込まれていません" }, 404);
+    const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").trim() || "（色不明）";
+    const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
+    const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no FROM inv_items WHERE month = ?").bind(mo).all();
+    const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no FROM vehicles WHERE auction_date >= ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(mo + "-01").all();
+    const { results: sold } = await db.prepare("SELECT car_name, mileage FROM sales_items WHERE month = ? AND COALESCE(is_new,0) = 0").bind(mo).all();
+    const haveStock = new Set(inv.map((r) => r.stock_no)); // 月初在庫にすでに入っている仕入れは、二重に数えない
+    const items = [
+      ...inv.map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "base", gone: false })),
+      ...buy.filter((r) => !haveStock.has(r.control_no)).map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "buy", gone: false })),
+    ];
+    const byKey = new Map();
+    for (const it of items) (byKey.get(it.key) || byKey.set(it.key, []).get(it.key)).push(it);
+    let soldMatched = 0;
+    for (const sl of sold) {
+      const cand = (byKey.get(modelKey(sl.car_name)) || []).filter((c) => !c.gone);
+      if (!cand.length || sl.mileage == null) continue;
+      let best = null, bd = 1e9;
+      for (const c of cand) { const d = c.km == null ? 1e8 : Math.abs(c.km - sl.mileage); if (d < bd) { bd = d; best = c; } }
+      if (best && bd <= 300) { best.gone = true; soldMatched++; }
+    }
+    const models = new Map();
+    for (const it of items) {
+      if (it.gone) continue;
+      const m = models.get(it.key) || models.set(it.key, { name: it.name, n: 0, base: 0, bought: 0, grades: new Map() }).get(it.key);
+      m.n++; it.src === "buy" ? m.bought++ : m.base++;
+      const g = m.grades.get(it.grade) || m.grades.set(it.grade, { grade: it.grade, n: 0, colors: new Map() }).get(it.grade);
+      g.n++; g.colors.set(it.color, (g.colors.get(it.color) || 0) + 1);
+    }
+    const out = [...models.values()].map((m) => ({ name: m.name, n: m.n, base: m.base, bought: m.bought,
+      grades: [...m.grades.values()].map((g) => ({ grade: g.grade, n: g.n, colors: [...g.colors].sort((a, b) => b[1] - a[1]) })).sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
+    return json({ month: mo, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
+  }
+
   if (path === "/api/inventory" && method === "POST") {
     const month = url.searchParams.get("month") || "";
     const rows = parseDelimited(await request.text());
