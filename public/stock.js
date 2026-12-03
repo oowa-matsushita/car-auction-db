@@ -156,8 +156,8 @@ async function skShowPrice(m) {
       <td style="text-align:right">${yen(c.first)}${c.first_m ? `<div class="sk-sm">${Number(c.first_m.slice(5))}月初</div>` : ""}</td>
       <td style="text-align:right"><b>${yen(c.now ?? r[6])}</b></td>
       <td style="text-align:right">${c.ev.length ? `${c.ev.length}回${cut > 0 ? `<div class="sk-sm" style="color:#c0392b">−${yen(cut)}</div>` : cut < 0 ? `<div class="sk-sm">+${yen(-cut)}</div>` : ""}` : "0回"}</td>
-      <td style="text-align:right;white-space:nowrap">${last ? `<b>${since}日</b><div class="sk-sm">${h(last.length === 10 ? mmdd(last) : last)}</div>` : stock != null ? `<span style="color:#667">未変更</span><div class="sk-sm">仕入れから${stock}日</div>` : ""}</td>
-      <td style="white-space:nowrap;font-size:12px">${hist}</td>${resp}</tr>`;
+      <td style="text-align:right;white-space:nowrap">${last ? `<b>${since}日</b><div class="sk-sm">${h(last.length === 10 ? mmdd(last) : last)}</div>` : stock != null ? `<span style="color:#667">未変更</span><div class="sk-sm">仕入${stock}日</div>` : ""}</td>
+      <td style="font-size:11px;width:120px;max-width:120px">${hist}</td>${resp}</tr>`;
   }).join("");
   $("skBody").innerHTML = `<div class="sk-card sk-pwrap"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
     <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です。仕入価格は月初在庫の「仕入金額」を優先し、無いものは仕入れ台帳の落札価格です。</div>
