@@ -25,7 +25,7 @@ function skInfo() {
 function skSuggest() {
   if (!sk.data) { loadStock().then(() => { if (sk.data) skSuggest(); }); return; }
   const d = sk.data, q = skKey($("skQ").value), box = $("skSug");
-  sk.sel = null; sk.chartFor = null; $("skBody").innerHTML = ""; $("skChart").innerHTML = "";
+  sk.sel = null; sk.chartFor = null; $("skBody").innerHTML = ""; $("skChart").innerHTML = ""; $("skPricePanel").innerHTML = "";
   if (!d || !q) { box.hidden = true; sk.sug = []; return; }
   sk.sug = d.models.filter((m) => skKey(m.name).includes(q))
     .sort((a, b) => (skKey(b.name) === q) - (skKey(a.name) === q) || (skKey(b.name).startsWith(q)) - (skKey(a.name).startsWith(q)) || b.n - a.n).slice(0, 12);
@@ -76,7 +76,7 @@ function skShowGrid(m) {
     : `<div class="sk-sub">売れた色（${h(per)}：${h(sd.from)}〜／${sm.n}台売れた${soldC.get("（色不明）") ? `、うち色不明 ${soldC.get("（色不明）")}台` : ""}）</div>${sm.n ? `<table class="sk-tb"><tbody>${bars}</tbody></table>` : '<div style="color:#667;font-size:13px">この期間の販売はありません</div>'}`;
   const yen = (v) => (v == null || v === "" ? "" : Number(v).toLocaleString());
   const list = `<div style="overflow-x:auto"><table class="sk-tb sk-ls"><thead><tr><th>仕入日</th><th>在庫番号</th><th>初年度</th><th>車名/グレード</th><th>ボディーカラー</th><th style="text-align:right">走行km</th><th style="text-align:right">予定価格</th><th>車台番号</th></tr></thead><tbody>${
-    m.items.map((r) => `<tr><td>${h(r[0])}</td><td>${h(r[1])}</td><td>${h(r[2])}</td><td>${h(m.name)} : ${h(r[3])}${r[8] ? ' <span class="sk-chip" title="今月の仕入れ（仕入れ台帳）">仕入れ</span>' : ""}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td><td style="text-align:right">${yen(r[6])}</td><td>${h(r[7] || "")}</td></tr>`).join("")}</tbody></table></div>`;
+    m.items.map((r) => `<tr data-sn="${h(r[1])}"><td>${h(r[0])}</td><td>${h(r[1])}</td><td>${h(r[2])}</td><td>${h(m.name)} : ${h(r[3])}${r[8] ? ' <span class="sk-chip" title="今月の仕入れ（仕入れ台帳）">仕入れ</span>' : ""}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td><td style="text-align:right">${yen(r[6])}</td><td>${h(r[7] || "")}</td></tr>`).join("")}</tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
     ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${matrix}</div>
     <div class="sk-card sk-pwrap"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div><div class="sk-scroll">${list}</div></div>`;
@@ -85,6 +85,7 @@ function skShowGrid(m) {
 // ---- 表示の切り替え：色×グレード ／ 価格変更と反響 ----
 sk.view = "grid"; sk.ph = {};
 function skShow(m) {
+  if (!sk.sel || sk.sel.name !== m.name) { sk.car = null; $("skPricePanel").innerHTML = ""; }
   sk.sel = m;
   $("skBtnGrid").classList.toggle("on", sk.view === "grid"); $("skBtnPrice").classList.toggle("on", sk.view === "price");
   if (sk.view === "price") skShowPrice(m); else skShowGrid(m);
@@ -104,6 +105,21 @@ async function skChart(m) {
 }
 function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else { $("skBtnGrid").classList.toggle("on", v === "grid"); $("skBtnPrice").classList.toggle("on", v === "price"); } }
 $("skBody").addEventListener("click", (e) => { const t = e.target.closest("th[data-sk]"); if (!t || !sk.sel) return; const so = sk.sort || (sk.sort = { k: "since", dir: -1 }); if (so.k === t.dataset.sk) so.dir = -so.dir; else { so.k = t.dataset.sk; so.dir = ["sn", "grade", "color"].includes(so.k) ? 1 : -1; } skShowPrice(sk.sel); });
+
+// ---- 個車を押すと、下に「価格変更」の入力が出る（いまは見た目だけのダミー） ----
+function skPickCar(sn) {
+  const m = sk.sel, box = $("skPricePanel"); if (!m || !sn) return;
+  const r = m.items.find((x) => x[1] === sn); if (!r) return;
+  sk.car = sn;
+  document.querySelectorAll("#skBody tr[data-sn]").forEach((tr) => tr.classList.toggle("sk-picked", tr.dataset.sn === sn));
+  const cur = r[6] != null ? Number(r[6]).toLocaleString() : "";
+  box.innerHTML = `<div class="sk-card sk-pwrap sk-pp"><div class="sk-pp-t"><b>${h(m.name)}</b> ${h(r[3])}<span>${h(r[1])}・${h(r[4])}・${r[5] ?? ""}km</span></div>
+    <div class="sk-pp-f"><label>車両価格<input id="skNewPrice" type="text" inputmode="numeric" placeholder="${cur ? "現在 " + cur : "例：1,490,000"}" autocomplete="off"><em>円</em></label>
+    <button type="button" id="skPriceBtn">変更</button></div></div>`;
+  box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("skNewPrice").focus();
+}
+$("skBody").addEventListener("click", (e) => { if (e.target.closest("th")) return; const tr = e.target.closest("tr[data-sn]"); if (tr) skPickCar(tr.dataset.sn); });
 $("skBtnGrid").addEventListener("click", () => skSetView("grid"));
 $("skBtnPrice").addEventListener("click", () => skSetView("price"));
 async function skShowPrice(m) {
@@ -135,7 +151,7 @@ async function skShowPrice(m) {
     const cs = c.cs, af = cs && cs.after;
     const na = '<td style="color:#aab;text-align:right">―</td>';
     const resp = cs ? `<td style="text-align:right"><b style="font-size:14px">${(cs.v / Math.max(1, cs.days)).toFixed(1)}</b><div class="sk-sm">${Number(cs.month.slice(5))}月 ${cs.days}日で計${cs.v}</div></td><td style="text-align:right">${af ? `<b style="font-size:14px">${(af.v / Math.max(1, af.days)).toFixed(1)}</b><div class="sk-sm">${af.days}日で計${af.v}</div>` : '<span style="color:#aab">―</span>'}</td><td style="text-align:right">${cs.q}</td><td style="text-align:right">${cs.f}</td>` : na + na + na + na;
-    return `<tr><td>${h(r[1])}</td><td>${h(r[3])}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td>
+    return `<tr data-sn="${h(r[1])}"><td>${h(r[1])}</td><td>${h(r[3])}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td>
       <td style="text-align:right">${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${c.buy.src === "inv" ? "月初在庫" : "仕入れ台帳"}</div>` : '<span style="color:#aab">―</span>'}</td>
       <td style="text-align:right">${yen(c.first)}${c.first_m ? `<div class="sk-sm">${Number(c.first_m.slice(5))}月初</div>` : ""}</td>
       <td style="text-align:right"><b>${yen(c.now ?? r[6])}</b></td>

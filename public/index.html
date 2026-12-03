@@ -142,6 +142,12 @@
   .sk-pr td b { color: #13234a; }
   .sk-scroll .sk-pr { width: max-content; min-width: 100%; } .sk-pr td:nth-child(2), .sk-pr th:nth-child(2) { width: 190px; max-width: 190px; white-space: normal; } .sk-pr td:nth-child(3), .sk-pr th:nth-child(3) { width: 120px; max-width: 120px; white-space: normal; }
   .sk-sortable { cursor: pointer; user-select: none; } .sk-sortable i { font-style: normal; font-size: 9px; margin-left: 4px; color: #6f86ad; } .sk-sortable.on i { color: #10b8c4; font-size: 11px; } .sk-sortable:hover { background: #1c3266 !important; }
+  .sk-scroll tbody tr[data-sn], .sk-ls tbody tr[data-sn] { cursor: pointer; } .sk-picked td { background: #d4f1f4 !important; box-shadow: inset 0 1px 0 #10b8c4, inset 0 -1px 0 #10b8c4; }
+  #skPricePanel { position: sticky; bottom: 0; z-index: 5; } .sk-pp { border-top: 3px solid #10b8c4; box-shadow: 0 -4px 16px rgba(19,35,74,.18) !important; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .sk-pp-t { font-size: 14px; color: #13234a; } .sk-pp-t span { display: block; font-size: 11.5px; color: #667; margin-top: 2px; }
+  .sk-pp-f { display: flex; align-items: center; gap: 12px; margin-left: auto; } .sk-pp-f label { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #13234a; font-size: 14px; }
+  .sk-pp-f input { width: 170px; font-size: 20px; padding: 8px 12px; border: 2px solid #10b8c4; border-radius: 8px; text-align: right; font-variant-numeric: tabular-nums; outline: none; } .sk-pp-f em { font-style: normal; font-weight: 400; }
+  .sk-pp-f button { font-size: 16px; font-weight: 700; padding: 10px 28px; border: 0; border-radius: 8px; background: #13234a; color: #fff; cursor: pointer; } .sk-pp-f button:hover { background: #1c3266; }
   .sk-ls td, .sk-ls th { white-space: nowrap; font-size: 12.5px; padding: 3px 9px 3px 6px !important; }
   .sk-chip { display: inline-block; background: #eef6f8; border-radius: 10px; padding: 1px 8px; margin: 1px 3px 1px 0; white-space: nowrap; }
   #tab-position { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #eef1f6; }
@@ -567,6 +573,7 @@
     <div class="sk-search"><input type="search" id="skQ" placeholder="🔍 車種を入力（例：BOX → N-BOX）" autocomplete="off"><div id="skSug" class="sk-sug" hidden></div></div>
     <div id="skChart"></div>
     <div id="skBody"></div>
+    <div id="skPricePanel"></div>
   </div>
 </section>
 <section class="tab" id="tab-position" hidden>
