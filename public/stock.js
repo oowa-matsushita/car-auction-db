@@ -103,10 +103,11 @@ async function skPrefStats(m) {
     const N = { aichi: "愛知", shizuoka: "静岡", kanagawa: "神奈川", gifu: "岐阜" }, f = (v) => Number(v).toLocaleString();
     const sum = (o, k) => d.prefs.reduce((a, p) => a + o[p][k], 0);
     const rate = (o) => { const n = o.live + o.rem7; return n ? (o.rem7 / n * 100).toFixed(1) + "%" : "―"; };
-    const row = (label, a, b) => `<tr><td>${label}</td><td>${f(a.live)}</td><td>${f(a.rem7)}</td><td class="sk-ps-m">${f(b.live)}</td><td class="sk-ps-m">${f(b.rem7)}</td><td class="sk-ps-m">${rate(b)}</td></tr>`;
+    const row = (label, b) => `<tr><td>${label}</td><td class="sk-ps-m">${f(b.live)}</td><td class="sk-ps-m">${f(b.rem7)}</td><td class="sk-ps-m">${rate(b)}</td></tr>`;
     const tot = (o) => ({ live: sum(o, "live"), rem7: sum(o, "rem7") });
+    const mine = d.mine || Object.fromEntries(d.prefs.map((p) => [p, { live: 0, rem7: 0 }]));
     const nat = d.nation && d.nation[0];
-    box.innerHTML = `<div class="sk-wx-t">東海4県の掲載数と落品数</div><table class="sk-ps-t"><thead><tr><th></th><th colspan="2">全車種</th><th colspan="3" class="sk-ps-m">${h(m.name)}</th></tr><tr><th></th><th>掲載</th><th>落品<i>7日</i></th><th class="sk-ps-m">掲載</th><th class="sk-ps-m">落品<i>7日</i></th><th class="sk-ps-m">落品率</th></tr></thead><tbody>${d.prefs.map((p) => row(N[p], d.all[p], d.mine ? d.mine[p] : { live: 0, rem7: 0 })).join("")}</tbody><tfoot>${row("東海計", tot(d.all), d.mine ? tot(d.mine) : { live: 0, rem7: 0 })}</tfoot></table>
+    box.innerHTML = `<div class="sk-wx-t">${h(m.name)}の東海4県の掲載数と落品数</div><table class="sk-ps-t"><thead><tr><th></th><th>掲載</th><th>落品<i>7日</i></th><th>落品率</th></tr></thead><tbody>${d.prefs.map((p) => row(N[p], mine[p])).join("")}</tbody><tfoot>${row("東海計", tot(mine))}</tfoot></table>
       <div class="sk-sm">落品率＝落品÷（掲載＋落品）。落品はカーセンサーの掲載から消えた台数（直近7日）。静岡・神奈川・岐阜は取り込み直後のため、落品は明日以降の更新から増えていきます。${nat ? `全国は ${nat.day.slice(5)} 時点で掲載 ${f(nat.total)}台、この日の落品 ${f(nat.gone)}台。` : ""}</div>`;
   } catch (e) { box.textContent = "❌ 集計できませんでした（" + e.message + "）"; }
 }
