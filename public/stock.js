@@ -150,7 +150,7 @@ async function skShowPrice(m) {
   const body = rows.map(({ r, c, buyD, last, since, stock, hist, cut }) => {
     const cs = c.cs, af = cs && cs.after;
     const na = '<td style="color:#aab;text-align:right">―</td>';
-    const resp = cs ? `<td style="text-align:right"><b style="font-size:14px">${(cs.v / Math.max(1, cs.days)).toFixed(1)}</b><div class="sk-sm">${Number(cs.month.slice(5))}月 ${cs.days}日で計${cs.v}</div></td><td style="text-align:right">${af ? `<b style="font-size:14px">${(af.v / Math.max(1, af.days)).toFixed(1)}</b><div class="sk-sm">${af.days}日で計${af.v}</div>` : '<span style="color:#aab">―</span>'}</td><td style="text-align:right">${cs.q}</td><td style="text-align:right">${cs.f}</td>` : na + na + na + na;
+    const resp = cs ? `<td style="text-align:right"><b style="font-size:14px">${(cs.v / Math.max(1, cs.days)).toFixed(1)}</b><div class="sk-sm">${cs.days}日で計${cs.v}</div></td><td style="text-align:right">${af ? `<b style="font-size:14px">${(af.v / Math.max(1, af.days)).toFixed(1)}</b><div class="sk-sm">${af.days}日で${af.v}</div>` : '<span style="color:#aab">―</span>'}</td><td style="text-align:right">${cs.q}</td><td style="text-align:right">${cs.f}</td>` : na + na + na + na;
     return `<tr data-sn="${h(r[1])}"><td>${h(r[1])}</td><td>${h(r[3])}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td>
       <td style="text-align:right">${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${c.buy.src === "inv" ? "月初在庫" : "仕入れ台帳"}</div>` : '<span style="color:#aab">―</span>'}</td>
       <td style="text-align:right">${yen(c.first)}${c.first_m ? `<div class="sk-sm">${Number(c.first_m.slice(5))}月初</div>` : ""}</td>
@@ -161,7 +161,7 @@ async function skShowPrice(m) {
   }).join("");
   $("skBody").innerHTML = `<div class="sk-card sk-pwrap"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
     <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です。仕入価格は月初在庫の「仕入金額」を優先し、無いものは仕入れ台帳の落札価格です。</div>
-    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr>${th("sn", "在庫番号")}${th("grade", "グレード")}${th("color", "色")}${th("km", "走行km", 1)}${th("buy", "仕入価格", 1)}${th("first", "最初の価格", 1)}${th("now", "現在価格", 1)}${th("cnt", "変更", 1)}${th("since", "変更から", 1)}<th>変更履歴</th>${th("v", "閲覧数（1日平均）<br><span class=\"sk-sm\">カーセンサー・当月</span>", 1)}${th("va", "変更後の閲覧数<br><span class=\"sk-sm\">（1日平均）</span>", 1)}${th("q", "問合せ", 1)}${th("f", "お気に入り<br><span class=\"sk-sm\">登録数</span>", 1)}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr>${th("sn", "在庫番号")}${th("grade", "グレード")}${th("color", "色")}${th("km", "走行km", 1)}${th("buy", "仕入価格", 1)}${th("first", "最初価格", 1)}${th("now", "現在価格", 1)}${th("cnt", "変更", 1)}${th("since", "変更から", 1)}<th>履歴</th>${th("v", "閲覧数/日<br><span class=\"sk-sm\">当月平均</span>", 1)}${th("va", "変更後<br>閲覧数/日", 1)}${th("q", "問合せ", 1)}${th("f", "お気に入り<br>登録数", 1)}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 $("skPeriod").addEventListener("change", skLoadSold);
 $("skQ").addEventListener("input", skSuggest);
