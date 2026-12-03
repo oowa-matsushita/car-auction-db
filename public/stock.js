@@ -37,9 +37,18 @@ function skPick(i) {
 }
 function skShow(m) {
   sk.sel = m;
+  const colors = new Map(); // 色ごとの合計
+  for (const g of m.grades) for (const [c, n] of g.colors) colors.set(c, (colors.get(c) || 0) + n);
+  const cols = [...colors].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+  const cnt = (g, c) => (g.colors.find((x) => x[0] === c) || [0, 0])[1];
+  const matrix = `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
+    m.grades.map((g) => `<tr><td>${h(g.grade)}</td><td><b>${g.n}</b></td>${cols.map((c) => { const n = cnt(g, c); return `<td class="${n ? "has" : "nil"}">${n || ""}</td>`; }).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td><td><b>${m.n}</b></td>${cols.map((c) => `<td><b>${colors.get(c)}</b></td>`).join("")}</tr></tfoot></table></div>`;
+  const yen = (v) => (v == null || v === "" ? "" : Number(v).toLocaleString());
+  const list = `<div style="overflow-x:auto"><table class="sk-tb sk-ls"><thead><tr><th>仕入日</th><th>在庫番号</th><th>初年度</th><th>車名/グレード</th><th>ボディーカラー</th><th style="text-align:right">走行km</th><th style="text-align:right">予定価格</th><th>車台番号</th></tr></thead><tbody>${
+    m.items.map((r) => `<tr><td>${h(r[0])}</td><td>${h(r[1])}</td><td>${h(r[2])}</td><td>${h(m.name)} : ${h(r[3])}${r[8] ? ' <span class="sk-chip" title="今月の仕入れ（仕入れ台帳）">仕入れ</span>' : ""}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td><td style="text-align:right">${yen(r[6])}</td><td>${h(r[7] || "")}</td></tr>`).join("")}</tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
-    <table class="sk-tb"><thead><tr><th>グレード</th><th style="width:60px">台数</th><th>色</th></tr></thead><tbody>${m.grades.map((g) =>
-      `<tr><td>${h(g.grade)}</td><td><b>${g.n}台</b></td><td>${g.colors.map(([c, n]) => `<span class="sk-chip">${h(c)} ${n}</span>`).join("")}</td></tr>`).join("")}</tbody></table></div>`;
+    <div class="sk-sub">グレード × 色の台数</div>${matrix}</div>
+    <div class="sk-card sk-wide"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div>${list}</div>`;
 }
 $("skQ").addEventListener("input", skSuggest);
 $("skQ").addEventListener("focus", () => { if (!sk.sel && $("skQ").value) skSuggest(); });

@@ -321,13 +321,18 @@ export async function handleTurnover(request, env, url) {
     if (!mo) return json({ error: "月初在庫がまだ取り込まれていません" }, 404);
     const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").trim() || "（色不明）";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
-    const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no FROM inv_items WHERE month = ?").bind(mo).all();
-    const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no FROM vehicles WHERE auction_date >= ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(mo + "-01").all();
+    const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no, first_reg, planned_price, chassis_no FROM inv_items WHERE month = ?").bind(mo).all();
+    const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no, year, first_reg_month, planned_price_man, chassis_no FROM vehicles WHERE auction_date >= ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(mo + "-01").all();
     const { results: sold } = await db.prepare("SELECT car_name, mileage FROM sales_items WHERE month = ? AND COALESCE(is_new,0) = 0").bind(mo).all();
+    // 「令和08年03月」→「R08-03」、西暦＋月 →「R07-05」
+    const frInv = (t) => { const m = norm(t).match(/^(令和|平成|昭和)\s*0*(\d{1,2})年\s*0*(\d{1,2})月/); return m ? `${{ 令和: "R", 平成: "H", 昭和: "S" }[m[1]]}${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : norm(t); };
+    const frVeh = (y, mo) => (y ? `R${String(y - 2018).padStart(2, "0")}${mo ? "-" + String(mo).padStart(2, "0") : ""}` : "");
+    // 在庫番号 Z26-0805-04 →「R08-08-05」（仕入日）
+    const buyDate = (no) => { const m = /^Z(\d{2})-(\d{2})(\d{2})-/.exec(no || ""); return m ? `R${String(2000 + Number(m[1]) - 2018).padStart(2, "0")}-${m[2]}-${m[3]}` : ""; };
     const haveStock = new Set(inv.map((r) => r.stock_no)); // 月初在庫にすでに入っている仕入れは、二重に数えない
     const items = [
-      ...inv.map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "base", gone: false })),
-      ...buy.filter((r) => !haveStock.has(r.control_no)).map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "buy", gone: false })),
+      ...inv.map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "base", gone: false, sn: r.stock_no, bd: buyDate(r.stock_no), fr: frInv(r.first_reg), pr: r.planned_price, ch: r.chassis_no, full: norm(r.car_name) })),
+      ...buy.filter((r) => !haveStock.has(r.control_no)).map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "buy", gone: false, sn: r.control_no, bd: buyDate(r.control_no), fr: frVeh(r.year, r.first_reg_month), pr: r.planned_price_man ? Math.round(r.planned_price_man * 10000) : null, ch: r.chassis_no, full: norm(r.car_name) })),
     ];
     const byKey = new Map();
     for (const it of items) (byKey.get(it.key) || byKey.set(it.key, []).get(it.key)).push(it);
@@ -342,12 +347,13 @@ export async function handleTurnover(request, env, url) {
     const models = new Map();
     for (const it of items) {
       if (it.gone) continue;
-      const m = models.get(it.key) || models.set(it.key, { name: it.name, n: 0, base: 0, bought: 0, grades: new Map() }).get(it.key);
+      const m = models.get(it.key) || models.set(it.key, { name: it.name, n: 0, base: 0, bought: 0, grades: new Map(), items: [] }).get(it.key);
+      m.items.push([it.bd, it.sn, it.fr, it.grade, it.color, it.km, it.pr, it.ch, it.src === "buy" ? 1 : 0]);
       m.n++; it.src === "buy" ? m.bought++ : m.base++;
       const g = m.grades.get(it.grade) || m.grades.set(it.grade, { grade: it.grade, n: 0, colors: new Map() }).get(it.grade);
       g.n++; g.colors.set(it.color, (g.colors.get(it.color) || 0) + 1);
     }
-    const out = [...models.values()].map((m) => ({ name: m.name, n: m.n, base: m.base, bought: m.bought,
+    const out = [...models.values()].map((m) => ({ name: m.name, n: m.n, base: m.base, bought: m.bought, items: m.items.sort((a, b) => String(a[3]).localeCompare(String(b[3]), "ja") || String(a[0]).localeCompare(String(b[0]))),
       grades: [...m.grades.values()].map((g) => ({ grade: g.grade, n: g.n, colors: [...g.colors].sort((a, b) => b[1] - a[1]) })).sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
     return json({ month: mo, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
   }
