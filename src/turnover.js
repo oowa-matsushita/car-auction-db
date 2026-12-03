@@ -336,12 +336,12 @@ export async function handleTurnover(request, env, url) {
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
     const { results: ms } = await db.prepare("SELECT month FROM inv_months WHERE item_count > 0 ORDER BY month").all();
     const months = ms.map((r) => r.month);
-    const { results: rows } = await db.prepare("SELECT month, stock_no, car_name, chassis_no, planned_price, color, mileage_km FROM inv_items WHERE planned_price > 0").all();
+    const { results: rows } = await db.prepare("SELECT month, stock_no, car_name, chassis_no, planned_price, cost, color, mileage_km FROM inv_items WHERE planned_price > 0").all();
     const cars = new Map(); // stock_no → {hist:[[month, price]], chassis, color, km, key}
     for (const r of rows) {
       if (modelName(norm(r.car_name)) !== name || !r.stock_no) continue;
       const c = cars.get(r.stock_no) || cars.set(r.stock_no, { sn: r.stock_no, hist: [], chassis: r.chassis_no, color: r.color, km: r.mileage_km, key: modelKey(r.car_name) }).get(r.stock_no);
-      c.hist.push([r.month, Math.round(r.planned_price * 1.1 / 1000) * 1000]); // 月初在庫は税抜 → カーセンサーと同じ税込にそろえる if (r.chassis_no) c.chassis = r.chassis_no;
+      if (r.cost > 0) c.cost = r.cost; c.hist.push([r.month, Math.round(r.planned_price * 1.1 / 1000) * 1000]); // 月初在庫は税抜 → カーセンサーと同じ税込にそろえる if (r.chassis_no) c.chassis = r.chassis_no;
     }
     // 仕入れ台帳（落札価格・予定価格）
     const { results: veh } = await db.prepare("SELECT control_no, car_name, auction_date, bid_price_man, planned_price_man, chassis_no, color, mileage_km FROM vehicles WHERE COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','')").all();
@@ -389,7 +389,7 @@ export async function handleTurnover(request, env, url) {
       }
       const vh = vmap.get(c.sn);
       out.push({ sn: c.sn, first: c.hist[0] ? c.hist[0][1] : null, first_m: c.hist[0] ? c.hist[0][0] : null, now: cur ?? (c.hist.length ? c.hist[c.hist.length - 1][1] : (vh && vh.planned_price_man ? Math.round(vh.planned_price_man * 11000) : null)),
-        buy: vh ? { price: Math.round(vh.bid_price_man * 10000), plan: vh.planned_price_man ? Math.round(vh.planned_price_man * 10000) : null, date: vh.auction_date } : null, ev, last: lastChg, cs });
+        buy: c.cost > 0 ? { price: c.cost, src: "inv", date: vh ? vh.auction_date : null } : vh ? { price: Math.round(vh.bid_price_man * 10000), src: "ledger", date: vh.auction_date } : null, ev, last: lastChg, cs });
     }
     return json({ model: name, months, last_month: lastM, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), cars: out });
   }

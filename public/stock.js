@@ -79,7 +79,7 @@ function skShowGrid(m) {
     m.items.map((r) => `<tr><td>${h(r[0])}</td><td>${h(r[1])}</td><td>${h(r[2])}</td><td>${h(m.name)} : ${h(r[3])}${r[8] ? ' <span class="sk-chip" title="今月の仕入れ（仕入れ台帳）">仕入れ</span>' : ""}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td><td style="text-align:right">${yen(r[6])}</td><td>${h(r[7] || "")}</td></tr>`).join("")}</tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
     ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${matrix}</div>
-    <div class="sk-card sk-wide"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div>${list}</div>`;
+    <div class="sk-card sk-pwrap"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div><div class="sk-scroll">${list}</div></div>`;
 }
 
 // ---- 表示の切り替え：色×グレード ／ 価格変更と反響 ----
@@ -118,16 +118,16 @@ async function skShowPrice(m) {
     const na = '<td style="color:#aab;text-align:right">―</td>';
     const resp = cs ? `<td style="text-align:right"><b style="font-size:14px">${(cs.v / Math.max(1, cs.days)).toFixed(1)}</b><div class="sk-sm">${Number(cs.month.slice(5))}月 ${cs.days}日で計${cs.v}</div></td><td style="text-align:right">${af ? `<b style="font-size:14px">${(af.v / Math.max(1, af.days)).toFixed(1)}</b><div class="sk-sm">${af.days}日で計${af.v}</div>` : '<span style="color:#aab">―</span>'}</td><td style="text-align:right">${cs.q}</td><td style="text-align:right">${cs.f}</td>` : na + na + na + na;
     return `<tr><td>${h(r[1])}</td><td>${h(r[3])}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td>
-      <td style="text-align:right">${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${h(c.buy.date || "")}</div>` : '<span style="color:#aab">―</span>'}</td>
+      <td style="text-align:right">${c.buy ? yen(c.buy.price) + `<div class="sk-sm">${c.buy.src === "inv" ? "月初在庫" : "仕入れ台帳"}</div>` : '<span style="color:#aab">―</span>'}</td>
       <td style="text-align:right">${yen(c.first)}${c.first_m ? `<div class="sk-sm">${Number(c.first_m.slice(5))}月初</div>` : ""}</td>
       <td style="text-align:right"><b>${yen(c.now ?? r[6])}</b></td>
       <td style="text-align:right">${c.ev.length ? `${c.ev.length}回${cut > 0 ? `<div class="sk-sm" style="color:#c0392b">−${yen(cut)}</div>` : cut < 0 ? `<div class="sk-sm">+${yen(-cut)}</div>` : ""}` : "0回"}</td>
       <td style="text-align:right;white-space:nowrap">${last ? `<b>${since}日</b><div class="sk-sm">${h(last.length === 10 ? mmdd(last) : last)}</div>` : stock != null ? `<span style="color:#667">未変更</span><div class="sk-sm">仕入れから${stock}日</div>` : ""}</td>
       <td style="white-space:nowrap;font-size:12px">${hist}</td>${resp}</tr>`;
   }).join("");
-  $("skBody").innerHTML = `<div class="sk-card sk-wide"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
-    <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です。</div>
-    <div style="overflow-x:auto"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>在庫番号</th><th>グレード</th><th>色</th><th style="text-align:right">走行km</th><th style="text-align:right">仕入価格</th><th style="text-align:right">最初の価格</th><th style="text-align:right">現在価格</th><th style="text-align:right">変更</th><th style="text-align:right">変更から</th><th>変更履歴</th><th style="text-align:right">閲覧数（1日平均）<br><span class="sk-sm">カーセンサー・当月</span></th><th style="text-align:right">変更後の閲覧数<br><span class="sk-sm">（1日平均）</span></th><th style="text-align:right">問合せ</th><th style="text-align:right">★お気に入り</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+  $("skBody").innerHTML = `<div class="sk-card sk-pwrap"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
+    <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です。仕入価格は月初在庫の「仕入金額」を優先し、無いものは仕入れ台帳の落札価格です。</div>
+    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>在庫番号</th><th>グレード</th><th>色</th><th style="text-align:right">走行km</th><th style="text-align:right">仕入価格</th><th style="text-align:right">最初の価格</th><th style="text-align:right">現在価格</th><th style="text-align:right">変更</th><th style="text-align:right">変更から</th><th>変更履歴</th><th style="text-align:right">閲覧数（1日平均）<br><span class="sk-sm">カーセンサー・当月</span></th><th style="text-align:right">変更後の閲覧数<br><span class="sk-sm">（1日平均）</span></th><th style="text-align:right">問合せ</th><th style="text-align:right" title="カーセンサーで「お気に入り」に登録された件数（当月合計）">お気に入り<br><span class="sk-sm">登録数</span></th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 $("skPeriod").addEventListener("change", skLoadSold);
 $("skQ").addEventListener("input", skSuggest);
