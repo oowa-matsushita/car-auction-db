@@ -341,7 +341,7 @@ export async function handleTurnover(request, env, url) {
     for (const r of rows) {
       if (modelName(norm(r.car_name)) !== name || !r.stock_no) continue;
       const c = cars.get(r.stock_no) || cars.set(r.stock_no, { sn: r.stock_no, hist: [], chassis: r.chassis_no, color: r.color, km: r.mileage_km, key: modelKey(r.car_name) }).get(r.stock_no);
-      c.hist.push([r.month, r.planned_price]); if (r.chassis_no) c.chassis = r.chassis_no;
+      c.hist.push([r.month, Math.round(r.planned_price * 1.1 / 1000) * 1000]); // 月初在庫は税抜 → カーセンサーと同じ税込にそろえる if (r.chassis_no) c.chassis = r.chassis_no;
     }
     // 仕入れ台帳（落札価格・予定価格）
     const { results: veh } = await db.prepare("SELECT control_no, car_name, auction_date, bid_price_man, planned_price_man, chassis_no, color, mileage_km FROM vehicles WHERE COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','')").all();
@@ -388,7 +388,7 @@ export async function handleTurnover(request, env, url) {
         if (lastChg && lastChg.slice(0, 7) === x.month) { const k = Number(lastChg.slice(8)) - 1; cs.after = { days: x.p.length - k, v: sum(x.v, k), q: sum(x.q, k), f: sum(x.f, k) }; }
       }
       const vh = vmap.get(c.sn);
-      out.push({ sn: c.sn, first: c.hist[0] ? c.hist[0][1] : null, first_m: c.hist[0] ? c.hist[0][0] : null, now: cur ?? (c.hist.length ? c.hist[c.hist.length - 1][1] : (vh && vh.planned_price_man ? Math.round(vh.planned_price_man * 10000) : null)),
+      out.push({ sn: c.sn, first: c.hist[0] ? c.hist[0][1] : null, first_m: c.hist[0] ? c.hist[0][0] : null, now: cur ?? (c.hist.length ? c.hist[c.hist.length - 1][1] : (vh && vh.planned_price_man ? Math.round(vh.planned_price_man * 11000) : null)),
         buy: vh ? { price: Math.round(vh.bid_price_man * 10000), plan: vh.planned_price_man ? Math.round(vh.planned_price_man * 10000) : null, date: vh.auction_date } : null, ev, last: lastChg, cs });
     }
     return json({ model: name, months, last_month: lastM, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), cars: out });
