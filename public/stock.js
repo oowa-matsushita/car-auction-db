@@ -14,7 +14,8 @@ function drawStock() {
   const d = sk.data; if (!d) return;
   const q = $("skQ").value.normalize("NFKC").trim().toUpperCase().replace(/[\s\-‐－]/g, "");
   $("skInfo").textContent = `現在庫 ${d.total}台（${Number(d.month.slice(5))}月初 ${d.base}台 − 今月の販売で照合できた ${d.sold_matched}台 ＋ 今月の仕入れ ${d.bought}台）`;
-  const list = (q ? d.models.filter((m) => m.name.normalize("NFKC").toUpperCase().replace(/[\s\-‐－]/g, "").includes(q)) : d.models).slice(0, 40);
+  const key = (m) => m.name.normalize("NFKC").toUpperCase().replace(/[\s\-‐－]/g, "");
+  const list = (q ? d.models.filter((m) => key(m).includes(q)).sort((a, b) => (key(b) === q) - (key(a) === q) || b.n - a.n) : d.models).slice(0, 40); // 車名がぴったり合うものを先に`
   const body = $("skBody");
   if (!list.length) { body.innerHTML = '<div class="nw-empty">該当する車種がありません</div>'; return; }
   body.innerHTML = list.map((m) => `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
