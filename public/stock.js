@@ -117,7 +117,8 @@ function skPickCar(sn) {
     <div class="sk-pp-f"><label>車両価格<input id="skNewPrice" type="text" inputmode="numeric" placeholder="${cur ? "現在 " + cur : "例：1,490,000"}" autocomplete="off"><em>円</em></label>
     <button type="button" id="skPriceBtn">変更</button></div></div>`;
   skSimilar(r);
-  $("skNewPrice").focus();
+  $("skSimilar").scrollIntoView({ block: "start", behavior: "smooth" });
+  $("skNewPrice").focus({ preventScroll: true });
 }
 
 // ---- 地域の似た車両（カーセンサー掲載）を価格順に並べる ----
