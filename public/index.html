@@ -151,7 +151,8 @@
   .sk-sim-ctl { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 8px; font-size: 13px; } .sk-sim-ctl label { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #13234a; } .sk-sim-ctl select { font-size: 13px; padding: 4px 6px; } .sk-ck input { transform: scale(1.2); }
   .sk-rank { background: #eaf7f8; border-left: 4px solid #10b8c4; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; color: #13234a; } .sk-rank b { font-size: 17px; }
   #skSimBody td.sk-pn { text-align: right; font-size: 20px; font-weight: 800; color: #13234a; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 6px 12px !important; } #skSimBody td.sk-pt { color: #0b6f78; font-size: 18px; font-weight: 700; }
-  #skSimBody .sk-pr td:nth-child(4), #skSimBody .sk-pr td:nth-child(5), #skSimBody .sk-pr td:nth-child(6), #skSimBody .sk-pr td:nth-child(1) { white-space: nowrap !important; overflow-wrap: normal !important; } #skSimBody td.sk-pn { width: 92px; }
+  #skSimBody .sk-pr td:nth-child(4), #skSimBody .sk-pr td:nth-child(5), #skSimBody .sk-pr td:nth-child(6), #skSimBody .sk-pr td:nth-child(1) { white-space: nowrap !important; overflow-wrap: normal !important; } #skSimBody .sk-pr th:not(:nth-child(7)):not(:nth-child(8)), #skSimBody .sk-pr td:not(:nth-child(7)):not(:nth-child(8)) { width: 1%; } #skSimBody .sk-pr td:nth-child(7), #skSimBody .sk-pr td:nth-child(8) { width: auto; }
+  #skSimBody td.sk-pn { padding: 6px 8px !important; }
   .sk-ph { width: 104px; padding: 4px 6px !important; } .sk-ph img { width: 96px; height: 72px; object-fit: cover; border-radius: 4px; display: block; background: #e9eef5; } .sk-ph:empty::before { content: '写真なし'; font-size: 10px; color: #99a; }
   tr.sk-me td { background: #fff3c4 !important; font-size: 14px; } .sk-tt a { color: #0b5f8a; text-decoration: none; } .sk-tt a:hover { text-decoration: underline; }
   /* 車を選んだら、自店の表（上）とカーセンサーの表（下）を、それぞれ枠内でスクロール */
@@ -1176,6 +1177,6 @@ watchProgress();
 <script src="analysis.js"></script>
 <script src="seiseki.js"></script>
 <script src="position.js"></script>
-<script src="stock.js?v=1203v"></script>
+<script src="stock.js?v=1203w"></script>
 </body>
 </html>
