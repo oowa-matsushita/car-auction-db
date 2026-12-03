@@ -99,7 +99,7 @@ async function skPrefStats(m) {
   const box = $("skPs"); if (!box) return;
   try {
     const res = await fetch("/tracker/api/prefstats?model=" + encodeURIComponent(m.name)); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status);
-    if (sk.sel !== m || !$("skPs")) return;
+    if (!sk.sel || sk.sel.name !== m.name || !$("skPs")) return;
     const N = { aichi: "愛知", shizuoka: "静岡", kanagawa: "神奈川", gifu: "岐阜" }, f = (v) => Number(v).toLocaleString();
     const sum = (o, k) => d.prefs.reduce((a, p) => a + o[p][k], 0);
     const rate = (o) => { const n = o.live + o.rem7; return n ? (o.rem7 / n * 100).toFixed(1) + "%" : "―"; };
@@ -116,7 +116,7 @@ async function skChart(m) {
   sk.chartFor = m.name;
   box.innerHTML = '<div class="sk-card sk-pwrap"><div class="sk-sub">回転率と台粗利の推移を読み込み中…</div></div>';
   try { await ensureTvData(); } catch {}
-  if (sk.sel !== m) return;
+  if (!sk.sel || sk.sel.name !== m.name) return;
   const key = modelKeyC(m.name), mm = tvHistory && tvHistory.models[key], pts = mm ? modelPoints(key) : [];
   if (!pts.length) { box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(m.name)}の回転率データがありません</div></div>`; return; }
   const last = [...pts].reverse().find((x) => x.rate != null || x.sold) || pts[pts.length - 1];
@@ -126,7 +126,7 @@ async function skChart(m) {
     <div class="sk-wx-big ${w && w.label === "台風" ? "wx-red" : ""}"><span>${w ? w.icon : "－"}</span><b>${w ? w.label : "判定なし"}</b></div>
     <div class="sk-wx-n">${last ? monthLabel(last.month) + (fc != null ? "（途中）" : "") : ""}　回転率 <b>${last ? pct(last.rate) : "—"}</b>${fc != null ? `<br>着地予想 <b>${pct(fc)}</b>${fcw ? " " + fcw.icon + fcw.label : ""}` : ""}<br>台粗利 <b>${last ? man1(last.gross_avg) : "—"}</b>　月初在庫 ${last?.opening ?? 0}台・販売 ${last?.sold ?? 0}台</div>
     <div class="sk-wx-m">${pts.map((x) => { const y = weatherOf(x); return `<div title="${h(monthLabel(x.month))} 回転率 ${pct(x.rate)}"><span>${y ? y.icon : "－"}</span><i>${Number(x.month.slice(5))}月</i></div>`; }).join("")}</div></div>`;
-  box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div class="sk-chart-row"><div class="sk-chart-g">${dualChartSvg(pts, 400, 126)}</div>${wx}<div class="sk-ps" id="skPs">掲載数と落品数を集計中…</div></div></div>`;
+  box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div class="sk-chart-row"><div class="sk-chart-g">${dualChartSvg(pts, 400, 170)}</div>${wx}<div class="sk-ps" id="skPs">掲載数と落品数を集計中…</div></div></div>`;
   skPrefStats(m);
 }
 function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else { $("skBtnGrid").classList.toggle("on", v === "grid"); $("skBtnPrice").classList.toggle("on", v === "price"); } }
