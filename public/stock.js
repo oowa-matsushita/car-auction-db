@@ -117,7 +117,7 @@ function skPickCar(sn) {
     <div class="sk-pp-f"><label>車両価格<input id="skNewPrice" type="text" inputmode="numeric" placeholder="${cur ? "現在 " + cur : "例：1,490,000"}" autocomplete="off"><em>円</em></label>
     <button type="button" id="skPriceBtn">変更</button></div></div>`;
   skSimilar(r);
-  $("skSimilar").scrollIntoView({ block: "start", behavior: "smooth" });
+  const tb = $("skBody").querySelector(".sk-card:last-of-type") || $("skBody"); tb.scrollIntoView({ block: "start", behavior: "smooth" }); // 上に自店の表、下にカーセンサーの表が同時に見える位置へ
   $("skNewPrice").focus({ preventScroll: true });
 }
 
@@ -153,7 +153,7 @@ function skSimilar(r) {
     const head = myMan != null ? `<div class="sk-rank">この車 <b>${yen2(mine)}円</b> ＝ ${n}台中 <b>${pos}位</b>（安い方から）。同条件の中央値 <b>${med(rows.map((x) => x.price))}万円</b></div>` : "";
     const trs = list.slice(0, 150).map((x, i) => x.mine ? `<tr class="sk-me"><td>${i + 1}</td><td><b>${x.price.toFixed(1)}</b></td><td>${x.year ?? ""}</td><td style="text-align:right">${(x.km || 0).toLocaleString()}</td><td>${h(x.color || "")}</td><td colspan="3"><b>▶ この車</b>　${h(x.title)}</td></tr>`
       : `<tr><td>${i + 1}</td><td><b>${x.price.toFixed(1)}</b>${x.total && x.total !== x.price ? `<div class="sk-sm">総額 ${x.total}</div>` : ""}</td><td>${x.year ?? ""}</td><td style="text-align:right">${(x.km || 0).toLocaleString()}</td><td>${h(x.color || "")}</td><td>${h(x.shop || "")}<div class="sk-sm">${h({ aichi: "愛知", shizuoka: "静岡", kanagawa: "神奈川", gifu: "岐阜" }[x.pref] || "")} ${h(x.city || "")}</div></td><td class="sk-tt"><a href="https://www.carsensor.net/usedcar/detail/${h(x.id)}/index.html" target="_blank" rel="noopener">${h(x.title.slice(0, 60))}</a>${x.g ? ' <span class="sk-chip">同グレード</span>' : ""}</td><td style="text-align:right">${x.chg ? x.chg + "回" : ""}</td></tr>`).join("");
-    body.innerHTML = rows.length ? `${head}<div class="sk-scroll" style="max-height:50vh"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>順位</th><th style="text-align:right">本体価格<br>万円</th><th>年式</th><th style="text-align:right">走行km</th><th>色</th><th>店舗</th><th>車名・グレード</th><th style="text-align:right">値下げ</th></tr></thead><tbody>${trs}</tbody></table></div><div class="sk-sm" style="margin-top:4px">掲載中 ${rows.length}台（先頭150台まで表示）。カーセンサーの全掲載クロールに基づく数字で、東海4県の取り込みが終わっていない県は台数が少なめです。</div>` : "条件に合う掲載車がありません。年式・走行距離の幅を広げてください。";
+    body.innerHTML = rows.length ? `${head}<div class="sk-scroll sk-scroll-sim"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>順位</th><th style="text-align:right">本体価格<br>万円</th><th>年式</th><th style="text-align:right">走行km</th><th>色</th><th>店舗</th><th>車名・グレード</th><th style="text-align:right">値下げ</th></tr></thead><tbody>${trs}</tbody></table></div><div class="sk-sm" style="margin-top:4px">掲載中 ${rows.length}台（先頭150台まで表示）。カーセンサーの全掲載クロールに基づく数字で、東海4県の取り込みが終わっていない県は台数が少なめです。</div>` : "条件に合う掲載車がありません。年式・走行距離の幅を広げてください。";
   }).catch((e) => { const b = $("skSimBody"); if (b) b.textContent = "❌ 読み込めませんでした（" + e.message + "）"; });
 }
 const yen2 = (v) => Number(v).toLocaleString();
