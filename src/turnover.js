@@ -324,6 +324,16 @@ export async function handleTurnover(request, env, url) {
     const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no, first_reg, planned_price, chassis_no FROM inv_items WHERE month = ?").bind(mo).all();
     const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no, year, first_reg_month, planned_price_man, chassis_no FROM vehicles WHERE auction_date >= ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(mo + "-01").all();
     const { results: sold } = await db.prepare("SELECT car_name, mileage FROM sales_items WHERE month = ? AND COALESCE(is_new,0) = 0").bind(mo).all();
+    // グレードの表記ゆれをそろえる：（新型）などのかっこ書き・■以降のメモ・評価点・「中122」・管理番号・店名・先頭の車名を外す
+    const gradeNorm = (g, car) => {
+      let t = norm(g).split(/[■▼●★☆※◆◇□△▲]/)[0];
+      for (let p = true; p;) { const u = t.replace(/\s*[(（][^()（）]*[)）]/g, " "); p = u !== t; t = u; }
+      t = t.replace(/\b\d(?:\.\d)?\s*点/g, " ").replace(/中\d+/g, " ").replace(/\b\d{5,}\b/g, " ").replace(/\S*店/g, (x) => (/^(コンフォートP?|ファッション)/.test(x) ? x : " "));
+      t = t.replace(/\s+/g, " ").trim();
+      const c = norm(car); if (c && t.toUpperCase().startsWith(c.toUpperCase())) t = t.slice(c.length).trim();
+      for (const nm of [modelName(c)]) if (nm && t.toUpperCase().startsWith(nm.toUpperCase())) t = t.slice(nm.length).trim();
+      return t.replace(/^[:：\-\s]+/, "") || "（グレード不明）";
+    };
     // 「令和08年03月」→「R08-03」、西暦＋月 →「R07-05」
     const frInv = (t) => { const m = norm(t).match(/^(令和|平成|昭和)\s*0*(\d{1,2})年\s*0*(\d{1,2})月/); return m ? `${{ 令和: "R", 平成: "H", 昭和: "S" }[m[1]]}${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : norm(t); };
     const frVeh = (y, mo) => (y ? `R${String(y - 2018).padStart(2, "0")}${mo ? "-" + String(mo).padStart(2, "0") : ""}` : "");
@@ -331,8 +341,8 @@ export async function handleTurnover(request, env, url) {
     const buyDate = (no) => { const m = /^Z(\d{2})-(\d{2})(\d{2})-/.exec(no || ""); return m ? `R${String(2000 + Number(m[1]) - 2018).padStart(2, "0")}-${m[2]}-${m[3]}` : ""; };
     const haveStock = new Set(inv.map((r) => r.stock_no)); // 月初在庫にすでに入っている仕入れは、二重に数えない
     const items = [
-      ...inv.map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "base", gone: false, sn: r.stock_no, bd: buyDate(r.stock_no), fr: frInv(r.first_reg), pr: r.planned_price, ch: r.chassis_no, full: norm(r.car_name) })),
-      ...buy.filter((r) => !haveStock.has(r.control_no)).map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: norm(r.grade) || "（グレード不明）", color: cleanColor(r.color), km: r.mileage_km, src: "buy", gone: false, sn: r.control_no, bd: buyDate(r.control_no), fr: frVeh(r.year, r.first_reg_month), pr: r.planned_price_man ? Math.round(r.planned_price_man * 10000) : null, ch: r.chassis_no, full: norm(r.car_name) })),
+      ...inv.map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: gradeNorm(r.grade, r.car_name), gradeRaw: norm(r.grade), color: cleanColor(r.color), km: r.mileage_km, src: "base", gone: false, sn: r.stock_no, bd: buyDate(r.stock_no), fr: frInv(r.first_reg), pr: r.planned_price, ch: r.chassis_no, full: norm(r.car_name) })),
+      ...buy.filter((r) => !haveStock.has(r.control_no)).map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: gradeNorm(r.grade, r.car_name), gradeRaw: norm(r.grade), color: cleanColor(r.color), km: r.mileage_km, src: "buy", gone: false, sn: r.control_no, bd: buyDate(r.control_no), fr: frVeh(r.year, r.first_reg_month), pr: r.planned_price_man ? Math.round(r.planned_price_man * 10000) : null, ch: r.chassis_no, full: norm(r.car_name) })),
     ];
     const byKey = new Map();
     for (const it of items) (byKey.get(it.key) || byKey.set(it.key, []).get(it.key)).push(it);
@@ -348,7 +358,7 @@ export async function handleTurnover(request, env, url) {
     for (const it of items) {
       if (it.gone) continue;
       const m = models.get(it.key) || models.set(it.key, { name: it.name, n: 0, base: 0, bought: 0, grades: new Map(), items: [] }).get(it.key);
-      m.items.push([it.bd, it.sn, it.fr, it.grade, it.color, it.km, it.pr, it.ch, it.src === "buy" ? 1 : 0]);
+      m.items.push([it.bd, it.sn, it.fr, it.grade, it.color, it.km, it.pr, it.ch, it.src === "buy" ? 1 : 0, it.gradeRaw]);
       m.n++; it.src === "buy" ? m.bought++ : m.base++;
       const g = m.grades.get(it.grade) || m.grades.set(it.grade, { grade: it.grade, n: 0, colors: new Map() }).get(it.grade);
       g.n++; g.colors.set(it.color, (g.colors.get(it.color) || 0) + 1);

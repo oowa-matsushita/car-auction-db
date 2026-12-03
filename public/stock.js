@@ -1,10 +1,16 @@
 "use strict";
 // ---------- 在庫：車種を入力すると候補が出て、選ぶと現在庫の台数・グレード・色が出る ----------
 const sk = { data: null, loading: false, sel: null, sug: [], on: 0 };
-const skKey = (t) => String(t ?? "").normalize("NFKC").toUpperCase().replace(/[\s\-‐－]/g, "");
+// 検索用のそろえ方：全角半角・大文字小文字・ひらがな/カタカナ・「ヴ/ブ」・空白や記号の違いを無視する
+const skKey = (t) => String(t ?? "").normalize("NFKC").toUpperCase().replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60)).replace(/ヴ/g, "ブ").replace(/[\s\-‐－・:：]/g, "");
 
+let skPromise = null;
 async function loadStock() {
-  if (sk.data || sk.loading) { skInfo(); return; }
+  if (sk.data) { skInfo(); return; }
+  if (sk.loading) return skPromise;
+  skPromise = skLoad(); return skPromise;
+}
+async function skLoad() {
   sk.loading = true; $("skInfo").textContent = "読み込み中…";
   try { const res = await fetch("/api/inventory/stock"); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.data = d; }
   catch (e) { $("skInfo").textContent = "❌ 読み込めませんでした（" + e.message + "）"; sk.loading = false; return; }
@@ -17,6 +23,7 @@ function skInfo() {
 
 // 入力中の候補：入力した文字を含む車種（先頭一致を先に、台数の多い順）
 function skSuggest() {
+  if (!sk.data) { loadStock().then(() => { if (sk.data) skSuggest(); }); return; }
   const d = sk.data, q = skKey($("skQ").value), box = $("skSug");
   sk.sel = null; $("skBody").innerHTML = "";
   if (!d || !q) { box.hidden = true; sk.sug = []; return; }
@@ -62,3 +69,6 @@ $("skQ").addEventListener("keydown", (e) => {
 $("skSug").addEventListener("mouseover", (e) => { const r = e.target.closest("div[data-i]"); if (r && sk.sug[r.dataset.i] && sk.sel !== sk.sug[r.dataset.i]) skShow(sk.sug[r.dataset.i]); });
 $("skSug").addEventListener("mousedown", (e) => { const r = e.target.closest("div[data-i]"); if (r) { e.preventDefault(); skPick(Number(r.dataset.i)); } });
 document.addEventListener("click", (e) => { if (!e.target.closest(".sk-search")) $("skSug").hidden = true; });
+
+// ページを開き直したとき（#stock のまま）でも、すぐ読み込む
+if (!document.getElementById("tab-stock").hidden || location.hash === "#stock") loadStock();
