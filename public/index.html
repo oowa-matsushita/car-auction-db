@@ -153,6 +153,7 @@
   tr.sk-me td { background: #fff3c4 !important; font-size: 14px; } .sk-tt a { color: #0b5f8a; text-decoration: none; } .sk-tt a:hover { text-decoration: underline; }
   /* 車を選んだら、自店の表（上）とカーセンサーの表（下）を、それぞれ枠内でスクロール */
   body:has(#skSimilar .sk-card) .sk-scroll { max-height: 34vh; min-height: 140px; } body:has(#skSimilar .sk-card) .sk-scroll.sk-scroll-sim { max-height: 36vh; }
+  .sk-scroll .sk-pr td { white-space: normal; overflow-wrap: anywhere; } .sk-scroll .sk-pr td.sk-id, .sk-scroll .sk-pr td:nth-child(6) { white-space: nowrap; } .sk-scroll .sk-pr td.sk-tt { overflow-wrap: anywhere; }
   #skSimilar .sk-card { border-top: 3px solid #f0a13a; }
   .sk-ls td, .sk-ls th { white-space: nowrap; font-size: 12.5px; padding: 3px 9px 3px 6px !important; }
   .sk-chip { display: inline-block; background: #eef6f8; border-radius: 10px; padding: 1px 8px; margin: 1px 3px 1px 0; white-space: nowrap; }
@@ -1167,6 +1168,6 @@ watchProgress();
 <script src="analysis.js"></script>
 <script src="seiseki.js"></script>
 <script src="position.js"></script>
-<script src="stock.js?v=1203m"></script>
+<script src="stock.js?v=1203n"></script>
 </body>
 </html>
