@@ -88,7 +88,7 @@ function skShow(m) {
   if (!sk.sel || sk.sel.name !== m.name) { sk.car = null; $("skPricePanel").innerHTML = ""; $("skSimilar").innerHTML = ""; }
   sk.sel = m;
   $("skBtnGrid").classList.toggle("on", sk.view === "grid"); $("skBtnPrice").classList.toggle("on", sk.view === "price");
-  if (sk.view === "price") skShowPrice(m); else skShowGrid(m);
+  if (sk.view === "price") skShowPrice(m); else { skShowGrid(m); $("skSimilar").innerHTML = ""; }
   skChart(m);
 }
 // 車種を入れたら、回転率と台粗利のグラフを出す（仕入れ台帳のマウスオーバーと同じもの）
@@ -116,6 +116,7 @@ function skPickCar(sn) {
   box.innerHTML = `<div class="sk-card sk-pwrap sk-pp"><div class="sk-pp-t"><b>${h(m.name)}</b> ${h(r[3])}<span>${h(r[1])}・${h(r[4])}・${r[5] ?? ""}km</span></div>
     <div class="sk-pp-f"><label>車両価格<input id="skNewPrice" type="text" inputmode="numeric" placeholder="${cur ? "現在 " + cur : "例：1,490,000"}" autocomplete="off"><em>円</em></label>
     <button type="button" id="skPriceBtn">変更</button></div></div>`;
+  if (sk.view !== "price") { $("skSimilar").innerHTML = ""; $("skNewPrice").focus({ preventScroll: true }); return; } // 色×グレードの画面では、似た車両は出さない
   skSimilar(r);
   const tb = $("skBody").querySelector(".sk-card:last-of-type") || $("skBody"); tb.scrollIntoView({ block: "start", behavior: "smooth" }); // 上に自店の表、下にカーセンサーの表が同時に見える位置へ
   $("skNewPrice").focus({ preventScroll: true });
