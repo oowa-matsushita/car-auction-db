@@ -25,7 +25,7 @@ function skInfo() {
 function skSuggest() {
   if (!sk.data) { loadStock().then(() => { if (sk.data) skSuggest(); }); return; }
   const d = sk.data, q = skKey($("skQ").value), box = $("skSug");
-  sk.sel = null; $("skBody").innerHTML = "";
+  sk.sel = null; sk.chartFor = null; $("skBody").innerHTML = ""; $("skChart").innerHTML = "";
   if (!d || !q) { box.hidden = true; sk.sug = []; return; }
   sk.sug = d.models.filter((m) => skKey(m.name).includes(q))
     .sort((a, b) => (skKey(b.name) === q) - (skKey(a.name) === q) || (skKey(b.name).startsWith(q)) - (skKey(a.name).startsWith(q)) || b.n - a.n).slice(0, 12);
@@ -88,8 +88,22 @@ function skShow(m) {
   sk.sel = m;
   $("skBtnGrid").classList.toggle("on", sk.view === "grid"); $("skBtnPrice").classList.toggle("on", sk.view === "price");
   if (sk.view === "price") skShowPrice(m); else skShowGrid(m);
+  skChart(m);
+}
+// 車種を入れたら、回転率と台粗利のグラフを出す（仕入れ台帳のマウスオーバーと同じもの）
+async function skChart(m) {
+  const box = $("skChart");
+  if (sk.chartFor === m.name && box.innerHTML) return;
+  sk.chartFor = m.name;
+  box.innerHTML = '<div class="sk-card sk-pwrap"><div class="sk-sub">回転率と台粗利の推移を読み込み中…</div></div>';
+  try { await ensureTvData(); } catch {}
+  if (sk.sel !== m) return;
+  const key = modelKeyC(m.name), mm = tvHistory && tvHistory.models[key], pts = mm ? modelPoints(key) : [];
+  if (!pts.length) { box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(m.name)}の回転率データがありません</div></div>`; return; }
+  box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div style="max-width:760px">${dualChartSvg(pts, 760, 240)}</div></div>`;
 }
 function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else { $("skBtnGrid").classList.toggle("on", v === "grid"); $("skBtnPrice").classList.toggle("on", v === "price"); } }
+$("skBody").addEventListener("click", (e) => { const t = e.target.closest("th[data-sk]"); if (!t || !sk.sel) return; const so = sk.sort || (sk.sort = { k: "since", dir: -1 }); if (so.k === t.dataset.sk) so.dir = -so.dir; else { so.k = t.dataset.sk; so.dir = ["sn", "grade", "color"].includes(so.k) ? 1 : -1; } skShowPrice(sk.sel); });
 $("skBtnGrid").addEventListener("click", () => skSetView("grid"));
 $("skBtnPrice").addEventListener("click", () => skSetView("price"));
 async function skShowPrice(m) {
@@ -112,7 +126,11 @@ async function skShowPrice(m) {
     const hist = c.ev.length ? c.ev.map((e) => `${e.approx ? h(e.d.slice(0, 7).replace("-", "/") + "月初") : mmdd(e.d)} ${yen(e.from)}→${yen(e.to)}`).join("<br>") : '<span style="color:#889">変更なし</span>';
     const cut = c.ev.reduce((a, e) => a + (e.from - e.to), 0);
     return { r, c, buyD, last, since, stock, hist, cut };
-  }).sort((a, b) => ((b.since ?? b.stock ?? -1) - (a.since ?? a.stock ?? -1)));
+  });
+  const SV = { sn: (x) => x.r[1], grade: (x) => x.r[3], color: (x) => x.r[4], km: (x) => x.r[5], buy: (x) => x.c.buy?.price, first: (x) => x.c.first, now: (x) => x.c.now ?? x.r[6], cnt: (x) => x.c.ev.length, since: (x) => x.since ?? x.stock, v: (x) => x.c.cs ? x.c.cs.v / Math.max(1, x.c.cs.days) : null, va: (x) => x.c.cs?.after ? x.c.cs.after.v / Math.max(1, x.c.cs.after.days) : null, q: (x) => x.c.cs?.q, f: (x) => x.c.cs?.f };
+  const so = sk.sort || (sk.sort = { k: "since", dir: -1 }), gv = SV[so.k];
+  rows.sort((a, b) => { const x = gv(a), y = gv(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(y, "ja") : x - y) * so.dir; });
+  const th = (k, label, right) => `<th data-sk="${k}" class="sk-sortable${so.k === k ? " on" : ""}" style="${right ? "text-align:right;" : ""}">${label}<i>${so.k === k ? (so.dir > 0 ? "▲" : "▼") : "⇅"}</i></th>`;
   const body = rows.map(({ r, c, buyD, last, since, stock, hist, cut }) => {
     const cs = c.cs, af = cs && cs.after;
     const na = '<td style="color:#aab;text-align:right">―</td>';
@@ -127,7 +145,7 @@ async function skShowPrice(m) {
   }).join("");
   $("skBody").innerHTML = `<div class="sk-card sk-pwrap"><h3>${h(name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">価格変更・反響（変更からの日数が長い順）</span></h3>
     <div style="font-size:11.5px;color:#667;margin-bottom:6px">価格変更は、毎月の月初在庫の予定価格の比較（日付は月初）と、カーセンサー反響CSVの日ごとの掲載価格（日付が正確）から読み取っています。反響は車台末番3桁で在庫と結びつけた最新月のカーセンサー数値です。仕入価格は月初在庫の「仕入金額」を優先し、無いものは仕入れ台帳の落札価格です。</div>
-    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>在庫番号</th><th>グレード</th><th>色</th><th style="text-align:right">走行km</th><th style="text-align:right">仕入価格</th><th style="text-align:right">最初の価格</th><th style="text-align:right">現在価格</th><th style="text-align:right">変更</th><th style="text-align:right">変更から</th><th>変更履歴</th><th style="text-align:right">閲覧数（1日平均）<br><span class="sk-sm">カーセンサー・当月</span></th><th style="text-align:right">変更後の閲覧数<br><span class="sk-sm">（1日平均）</span></th><th style="text-align:right">問合せ</th><th style="text-align:right" title="カーセンサーで「お気に入り」に登録された件数（当月合計）">お気に入り<br><span class="sk-sm">登録数</span></th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+    <div class="sk-scroll"><table class="sk-tb sk-ls sk-pr"><thead><tr>${th("sn", "在庫番号")}${th("grade", "グレード")}${th("color", "色")}${th("km", "走行km", 1)}${th("buy", "仕入価格", 1)}${th("first", "最初の価格", 1)}${th("now", "現在価格", 1)}${th("cnt", "変更", 1)}${th("since", "変更から", 1)}<th>変更履歴</th>${th("v", "閲覧数（1日平均）<br><span class=\"sk-sm\">カーセンサー・当月</span>", 1)}${th("va", "変更後の閲覧数<br><span class=\"sk-sm\">（1日平均）</span>", 1)}${th("q", "問合せ", 1)}${th("f", "お気に入り<br><span class=\"sk-sm\">登録数</span>", 1)}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 $("skPeriod").addEventListener("change", skLoadSold);
 $("skQ").addEventListener("input", skSuggest);
