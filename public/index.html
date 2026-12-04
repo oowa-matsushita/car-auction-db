@@ -568,7 +568,11 @@
     <select id="sjSpan"></select>
     <span style="flex:1"></span><span id="sjInfo" style="font-size:12px;color:#c9e6ee"></span>
   </div>
-  <div class="nw-body" id="sjBody"></div>
+  <div class="nw-body" id="sjWrap">
+    <div id="sjTgBox"><div class="an-card tg" id="anTarget"><h3>🎯 今月の小売目標</h3><div class="tv-note">読み込み中…</div></div>
+    <div class="an-card tg" id="anPast"><h3>📜 過去の実績（月を選んで見る）</h3><div class="tv-note">読み込み中…</div></div></div>
+    <div id="sjBody"></div>
+  </div>
 </section>
 <section class="tab" id="tab-analysis" hidden>
   <div class="nw-top">
@@ -1177,8 +1181,8 @@ watchProgress();
 <script src="review.js"></script>
 <script src="turnover.js"></script>
 <script src="news.js"></script>
-<script src="analysis.js"></script>
-<script src="seiseki.js"></script>
+<script src="analysis.js?v=1204g"></script>
+<script src="seiseki.js?v=1204g"></script>
 <script src="position.js"></script>
 <script src="stock.js?v=1204f"></script>
 </body>

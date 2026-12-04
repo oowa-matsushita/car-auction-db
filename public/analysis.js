@@ -222,8 +222,6 @@ function drawAnalysis() {
     <div class="an-card an-mon"><h3>📅 直近3か月（月ごと）</h3>${monthKpi}</div>
     <div class="an-card an-tips"><h3>💡 わかったこと（直近3か月）</h3><ul>${tips.map((t) => `<li>${t}</li>`).join("")}</ul></div>
     <div class="an-card an-prc" id="anPrc"><h3>🏷 価格改定の効果（価格を変えたあと売れたか）</h3><div class="tv-note">読み込み中…</div></div>
-    <div class="an-card tg" id="anTarget"><h3>🎯 今月の小売目標</h3><div class="tv-note">読み込み中…</div></div>
-    <div class="an-card tg" id="anPast"><h3>📜 過去の実績（月を選んで見る）</h3><div class="tv-note">読み込み中…</div></div>
     ${adv ? `<div class="an-card adv"><h3>🤖 AI分析 <span class="tv-note">（売れ筋の在庫と、価格を見直したい車種）</span></h3>${adv.html}</div>` : ""}
     <div class="an-card cs" id="anCs"><h3>🌐 カーセンサーの反響</h3><div class="tv-note">読み込み中…</div></div>
     <div class="an-grid">
@@ -242,7 +240,6 @@ function drawAnalysis() {
     </div>
     <div class="an-card"><h3>🏆 よく売れた日 TOP10</h3>
       <table class="tv-table an-table"><thead><tr><th>日付</th><th>曜日</th><th>販売</th><th>天気（${h(d.place || "")}）</th><th>普段との差</th></tr></thead><tbody>${topDays.map((x) => `<tr><td>${x.date}</td><td>${AN_DOW[x.dow]}${x.off && x.dow >= 1 && x.dow <= 5 ? "（祝）" : ""}</td><td class="n"><b>${x.sold}</b>台</td><td>${wxTxt(x)}</td><td class="n">${pctS(x.idx - 1)}</td></tr>`).join("")}</tbody></table></div>`;
-  loadTarget();
   loadPurchase();
   loadPriceEffect();
   drawKnowhow();
@@ -323,118 +320,6 @@ async function loadPriceEffect() {
     <details style="margin-top:10px"><summary><b>直近の改定（${md(last[0].date)}）の車ごとの結果</b>　${last.length}台中 ${last.filter((r) => r.sold).length}台が売れた</summary>
       <div style="max-height:380px;overflow:auto"><table class="tv-table cs-table"><thead><tr><th>車名</th><th>色</th><th>走行</th><th>売値（万円）</th><th>値下げ</th><th>結果</th></tr></thead><tbody>${lr}</tbody></table></div></details>
     <div class="tv-note" style="margin-top:6px">％は、改定日から数えて、その日数がたった車のうち売れた割合です。値下げされるのは、もともと売れ残っていた車なので、全体の月間回転率と並べて見てください。販売データに走行距離が入っている9月以降の改定だけを見ています。販売データに走行距離が入っていない車（走行が5km前後の登録済未使用車など）は、車種と色だけで結びつけているため、確度がやや低くなります。</div>`;
-}
-
-// 日の重み：平日＝1、土日祝＝過去の小売の「土日祝1日÷平日1日」（ratio）。目標をこの重みで日ごとに配る
-let anTg = null;
-async function loadTarget() {
-  try { const r = await fetch("/api/target"); anTg = await r.json(); if (!r.ok) throw 0; } catch { $("anTarget").innerHTML = '<h3>🎯 今月の小売目標</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
-  drawTarget();
-  loadPast(an.pastMonth);
-}
-// 過去の月の実績：月を選ぶと、その月の目標・小売の実績・週ごとの達成を出す
-async function loadPast(month) {
-  const box = $("anPast"); if (!box) return;
-  if (!an.allMonths) { try { const r = await fetch("/api/turnover"); const j = await r.json(); an.allMonths = (j.months || []).filter((m) => m.sold).map((m) => m.month).sort(); } catch { an.allMonths = (an.data && an.data.months) || []; } }
-  const cur = anTg && anTg.month, past = an.allMonths.filter((m) => m < cur).reverse();
-  if (!past.length) { box.innerHTML = '<h3>📜 過去の実績</h3><div class="tv-dim">過去の月のデータがまだありません</div>'; return; }
-  if (!month || !past.includes(month)) month = past[0];
-  an.pastMonth = month;
-  let t;
-  try { const r = await fetch("/api/target?month=" + month); t = await r.json(); if (!r.ok) throw 0; } catch { box.innerHTML = '<h3>📜 過去の実績</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
-  if (!document.body.contains(box) || $("anPast") !== box) return;
-  const wgt = (x) => (x.off ? t.ratio : 1), totalW = t.days.reduce((q, x) => q + wgt(x), 0);
-  const actual = t.days.reduce((q, x) => q + x.retail, 0), T = t.target;
-  const off = t.days.filter((x) => x.off), wk = t.days.filter((x) => !x.off);
-  const avg = (a) => (a.length ? a.reduce((q, x) => q + x.retail, 0) / a.length : 0);
-  const fmtD = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}(${AN_DOW[new Date(d + "T00:00:00Z").getUTCDay()]})`;
-  const weeks = [];
-  for (const x of t.days) { if (!weeks.length || x.dow === 1) weeks.push({ days: [] }); weeks[weeks.length - 1].days.push(x); }
-  const rows = weeks.map((w, i) => {
-    const act = w.days.reduce((q, x) => q + x.retail, 0), W = w.days.reduce((q, x) => q + wgt(x), 0), goal = T == null ? null : T * W / totalW;
-    const d = goal == null ? "" : Math.round(act - goal);
-    return `<tr><td><b>${i + 1}週目</b></td><td style="text-align:left">${fmtD(w.days[0].date)}${w.days.length > 1 ? "〜" + fmtD(w.days[w.days.length - 1].date) : ""}</td><td class="n">${goal == null ? "—" : Math.round(goal) + "台"}</td><td class="n"><b>${act}台</b></td><td class="n ${d === "" ? "" : d >= 0 ? "plus" : "minus"}">${d === "" ? "—" : (d >= 0 ? "+" : "") + d + "台"}</td></tr>`;
-  }).join("");
-  const label = (m) => `${m.slice(0, 4)}年${Number(m.slice(5))}月`;
-  const pct = T ? Math.round(actual / T * 100) : null;
-  box.innerHTML = `<h3>📜 過去の実績（月を選んで見る）</h3>
-    <div class="tg-in"><select id="anPastSel">${past.map((m) => `<option value="${m}"${m === month ? " selected" : ""}>${label(m)}</option>`).join("")}</select>
-      ${label(month)}の小売目標 <input type="number" id="anPastIn" min="0" step="1" value="${T ?? ""}" placeholder="未設定" style="width:80px"> 台 <button class="btn btn-ok" id="anPastSave" style="padding:3px 12px">保存</button></div>
-    <div class="tg-kpis">
-      <div><span>小売の実績</span><b>${actual}台</b><em>${T ? `目標 ${T}台の ${pct}%` : "目標が未設定"}</em></div>
-      <div><span>結果</span><b>${T ? (pct >= 100 ? '<span class="st up">達成</span>' : pct >= 95 ? '<span class="st on">ほぼ達成</span>' : '<span class="st dn">未達</span>') : "—"}</b><em>${T ? `目標との差 ${actual - T >= 0 ? "+" : ""}${actual - T}台` : "目標を入れると表示"}</em></div>
-      <div><span>1日あたり</span><b>${(actual / t.days.length).toFixed(1)}台</b><em>平日 ${avg(wk).toFixed(1)}台・土日祝 ${avg(off).toFixed(1)}台</em></div>
-      <div><span>日数</span><b>${t.days.length}日</b><em>平日${wk.length}日・土日祝${off.length}日</em></div>
-    </div>
-    <table class="tv-table tg-table"><thead><tr><th>週</th><th style="text-align:left">期間</th><th>週の目標</th><th>実績</th><th>目標との差</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="tv-note" style="margin-top:4px">実績は小売のみ。週の目標は月の目標を、平日1日＝1・土日祝1日＝${t.ratio}の重みで日数に割り振ったものです。</div>`;
-  box.querySelector("#anPastSel").onchange = (e) => loadPast(e.target.value);
-  const save = async () => {
-    const v = box.querySelector("#anPastIn").value; if (v === "" || !(Number(v) >= 0)) return alert("目標の台数を入れてください");
-    await fetch("/api/target", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ month, retail: Number(v) }) });
-    loadPast(month);
-  };
-  box.querySelector("#anPastSave").onclick = save;
-  box.querySelector("#anPastIn").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
-}
-
-function drawTarget() {
-  const t = anTg, box = $("anTarget");
-  if (!t || !box) return;
-  const wgt = (x) => (x.off ? t.ratio : 1);
-  const totalW = t.days.reduce((s, x) => s + wgt(x), 0);
-  const thr = t.through || "";
-  const doneDays = t.days.filter((x) => thr && x.date <= thr), restDays = t.days.filter((x) => !thr || x.date > thr);
-  const actual = doneDays.reduce((s, x) => s + x.retail, 0);
-  const doneW = doneDays.reduce((s, x) => s + wgt(x), 0), restW = totalW - doneW;
-  const T = t.target;
-  const status = (a, plan) => { if (!plan) return ""; const r = a / plan; return r >= 1.05 ? '<span class="st up">上振れ</span>' : r >= 0.95 ? '<span class="st on">オンピッチ</span>' : '<span class="st dn">下振れ</span>'; };
-  const mlabel = `${Number(t.month.slice(5))}月`;
-  const input = `<span class="tg-in">${mlabel}の小売目標 <input type="number" id="anTgIn" min="0" step="1" value="${T ?? ""}" placeholder="例 400"> 台 <button class="btn btn-ok" id="anTgSave" style="padding:3px 12px">保存</button></span>`;
-  if (T == null) { box.innerHTML = `<h3>🎯 今月の小売目標</h3>${input}<div class="tv-note" style="margin-top:6px">目標を入れると、土日祝の日数（土日祝は平日の${t.ratio}倍売れる計算）に合わせて週ごとの目標を自動で決め、進み具合を出します。</div>`; bindTg(); return; }
-  const planToDate = T * (doneW / totalW);
-  const land = doneW ? Math.round(actual / doneW * totalW) : 0;
-  const need = Math.max(0, T - actual);
-  const perW = restW ? need / restW : 0;
-  // 週ごと（月曜〜日曜。月の初めと終わりは月の中だけ）
-  const weeks = [];
-  for (const x of t.days) { if (!weeks.length || x.dow === 1) weeks.push({ days: [] }); weeks[weeks.length - 1].days.push(x); }
-  const fmtD = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}(${AN_DOW[new Date(d + "T00:00:00Z").getUTCDay()]})`;
-  let cum = 0;
-  const rows = weeks.map((w, i) => {
-    const W = w.days.reduce((s, x) => s + wgt(x), 0), goal = T * W / totalW;
-    const done = w.days.filter((x) => thr && x.date <= thr), dW = done.reduce((s, x) => s + wgt(x), 0);
-    const act = done.reduce((s, x) => s + x.retail, 0), off = w.days.filter((x) => x.off).length;
-    const state = !done.length ? '<span class="st fu">これから</span>' : done.length === w.days.length ? (act >= goal ? '<span class="st up">達成</span>' : '<span class="st dn">未達</span>') : status(act, goal * dW / W) + '<span class="tv-dim" style="font-size:10px">（途中）</span>';
-    cum += goal;
-    return `<tr class="${!done.length ? "fu" : ""}"><td><b>${i + 1}週目</b></td><td style="text-align:left">${fmtD(w.days[0].date)}${w.days.length > 1 ? "〜" + fmtD(w.days[w.days.length - 1].date) : ""}</td>
-      <td class="n">${w.days.length - off}日</td><td class="n">${off}日</td><td class="n"><b>${Math.round(goal)}台</b></td><td class="n">${Math.round(cum)}台</td>
-      <td class="n">${done.length ? act + "台" : "—"}</td><td class="n">${done.length && done.length < w.days.length && dW ? `<span class="tg-fc" title="済んだ日のペースで週末までいった場合（土日祝の重みつき）">${Math.round(act / dW * W)}台</span>` : ""}</td><td class="n ${done.length ? (act - goal * dW / W >= 0 ? "plus" : "minus") : ""}">${done.length ? (act - Math.round(goal * dW / W) >= 0 ? "+" : "") + (act - Math.round(goal * dW / W)) + "台" : "—"}</td><td>${state}</td></tr>`;
-  }).join("");
-  const restOff = restDays.filter((x) => x.off).length, restWk = restDays.length - restOff;
-  box.innerHTML = `<h3>🎯 今月の小売目標</h3>${input}
-    <div class="tg-kpis">
-      <div><span>${thr ? fmtD(thr) + "までの実績" : "実績"}</span><b>${actual}台</b><em>目標 ${T}台の ${Math.round(actual / T * 100)}%</em></div>
-      <div><span>今日までの目標</span><b>${Math.round(planToDate)}台</b><em>差 ${actual - Math.round(planToDate) >= 0 ? "+" : ""}${actual - Math.round(planToDate)}台</em></div>
-      <div><span>進み具合</span><b>${status(actual, planToDate) || "—"}</b><em>±5%以内をオンピッチ</em></div>
-      <div><span>このままの着地見込み</span><b>${land}台</b><em>目標まで ${land - T >= 0 ? "+" : ""}${land - T}台</em></div>
-      <div><span>残りで必要</span><b>${need}台</b><em>平日 ${perW.toFixed(1)}台/日・土日祝 ${(perW * t.ratio).toFixed(1)}台/日（残り 平日${restWk}日・土日祝${restOff}日）</em></div>
-    </div>
-    <table class="tv-table tg-table"><thead><tr><th>週</th><th style="text-align:left">期間</th><th>平日</th><th>土日祝</th><th>週の目標</th><th>累計目標</th><th>実績</th><th>着地予想</th><th>目標との差</th><th>状態</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="tv-note" style="margin-top:4px">週の目標＝月の目標を日数で割り振ったもの（平日1日＝1、土日祝1日＝${t.ratio}として計算。過去の小売の実績から）。実績は小売のみ・契約日で数えます。途中の週は、済んだ日の分の目標と比べています。</div>`;
-  bindTg();
-}
-function bindTg() {
-  const b = $("anTgSave");
-  if (!b) return;
-  const save = async () => {
-    const v = Number($("anTgIn").value);
-    if (!(v >= 0) || $("anTgIn").value === "") return alert("目標の台数を入れてください");
-    await fetch("/api/target", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ month: anTg.month, retail: v }) });
-    anTg.target = Math.round(v); drawTarget();
-  };
-  b.onclick = save;
-  $("anTgIn").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
 }
 
 // ---------- 施策メモ（社長のノウハウ）：いつ・どの車種に・何をしたかを記録し、効果を自動で測る ----------
