@@ -150,7 +150,7 @@ function skPickCar(sn) {
 }
 
 // ---- 地域の似た車両（カーセンサー掲載）を価格順に並べる ----
-sk.sim = { pref: "", ydiff: 2, kmw: "auto", gradeOnly: false, color: "" };
+sk.sim = { pref: "shizuoka", ydiff: 1, kmw: "auto", gradeOnly: false, color: "" };
 // 色の系統（カーセンサーの色名も、この車の色名も、同じ系統にまとめる）
 const SK_COLORS = [["白", ["白", "ホワイト", "パール"]], ["黒", ["黒", "ブラック"]], ["グレー・シルバー", ["灰", "グレー", "ガンメタ", "銀", "シルバー", "チタン"]], ["赤", ["赤", "レッド", "ワイン", "ボルドー", "マルーン"]], ["青", ["青", "ブルー", "紺", "ネイビー", "水色", "ターコイズ"]], ["緑", ["緑", "グリーン", "カーキ"]], ["黄", ["黄", "イエロー"]], ["茶・ベージュ", ["茶", "ブラウン", "ベージュ", "ゴールド", "金", "アイボリー", "クリーム", "ブロンズ"]], ["オレンジ", ["橙", "オレンジ"]], ["紫・ピンク", ["紫", "パープル", "ムラサキ", "ピンク"]]];
 const skColorGroup = (c) => { const t = String(c || "").normalize("NFKC").toUpperCase().replace(/ツートン|ツートーン|2トーン/g, ""); for (const [g, ks] of SK_COLORS) if (ks.some((k) => t.includes(k.toUpperCase()))) return g; return t ? "その他" : "不明"; };
