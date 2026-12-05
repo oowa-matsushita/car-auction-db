@@ -87,16 +87,22 @@ function skShowGrid(m) {
 const skYr = (t) => { const x = /^([RHS])(\d{2})/.exec(t || ""); return x ? `${x[1]}${Number(x[2])}` : "不明"; };
 function skShowYear(m) {
   sk.sel = m;
+  const sd = sk.sold[$("skPeriod").value], sm = sd && sd.models[m.name] || { n: 0, colors: {}, grades: {} };
+  const per = $("skPeriod").selectedOptions[0].textContent;
   const era = (y) => y === "不明" ? 0 : ({ R: 2018, H: 1988, S: 1925 }[y[0]] + Number(y.slice(1)));
-  const yrs = [...new Set(m.items.map((r) => skYr(r[2])))].sort((a, b) => era(b) - era(a));
-  const gs = new Map();
-  for (const r of m.items) { const g = r[3] || "（不明）", y = skYr(r[2]); if (!gs.has(g)) gs.set(g, {}); gs.get(g)[y] = (gs.get(g)[y] || 0) + 1; }
-  const rows = [...gs.entries()].map(([g, o]) => [g, o, Object.values(o).reduce((a, b) => a + b, 0)]).sort((a, b) => b[2] - a[2]);
-  const ytot = (y) => rows.reduce((a, r) => a + (r[1][y] || 0), 0);
-  const cell = (n, b) => `<td class="${n ? "has" : "nil"}"${b ? ' style="font-weight:700"' : ""}>${n || ""}</td>`;
-  $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">年式（初年度登録）× グレード　在庫台数（売れた台数は年式別のデータがないため在庫のみ）</div>
+  const gs = new Map(), sy = new Map();
+  const ent = (g) => gs.get(g) || gs.set(g, { st: {}, so: {} }).get(g);
+  for (const r of m.items) { const y = skYr(r[2]), e = ent(r[3] || "（不明）"); e.st[y] = (e.st[y] || 0) + 1; }
+  for (const [g, o] of Object.entries(sm.grades)) for (const [y, n] of Object.entries(o.years || {})) { const e = ent(g); e.so[y] = (e.so[y] || 0) + n; }
+  const yrs = [...new Set([...gs.values()].flatMap((e) => [...Object.keys(e.st), ...Object.keys(e.so)]))].sort((a, b) => era(b) - era(a));
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  const rows = [...gs.entries()].map(([g, e]) => [g, e, sum(e.st), sum(e.so)]).sort((a, b) => (b[2] + b[3]) - (a[2] + a[3]));
+  const tot = (k, y) => rows.reduce((a, r) => a + (r[1][k][y] || 0), 0);
+  const cell = (n, so, b) => `<td class="${n ? "has" : "nil"}"${b ? ' style="font-weight:700"' : ""}>${n || ""}${so ? `<span class="sk-sold">売${so}</span>` : ""}</td>`;
+  const note = !sd ? "売れた台数を読み込み中…" : sd.err ? "❌ 売上を読み込めませんでした（" + h(sd.err) + "）" : "";
+  $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">年式（初年度登録）× グレード　大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数　${note}<br><span style="font-weight:400;color:#667">売れた車の年式は、車台番号・走行距離（±300km）で在庫・仕入れ台帳から照合。照合できないものは「不明」</span></div>
     <div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${yrs.map((y) => `<th>${y === "不明" ? y : y + "年"}</th>`).join("")}</tr></thead><tbody>${
-    rows.map((r) => `<tr><td>${h(r[0])}</td>${cell(r[2], 1)}${yrs.map((y) => cell(r[1][y] || 0)).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td><td><b>${m.items.length}</b></td>${yrs.map((y) => `<td><b>${ytot(y)}</b></td>`).join("")}</tr></tfoot></table></div></div>`;
+    rows.map((r) => `<tr><td>${h(r[0])}</td>${cell(r[2], r[3], 1)}${yrs.map((y) => cell(r[1].st[y] || 0, r[1].so[y] || 0)).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.items.length, sm.n, 1)}${yrs.map((y) => cell(tot("st", y), tot("so", y), 1)).join("")}</tr></tfoot></table></div></div>`;
 }
 // ---- グレードの回転率 ----
 function skShowTurn(m) {
