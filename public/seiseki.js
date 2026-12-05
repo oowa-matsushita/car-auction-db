@@ -40,9 +40,17 @@ function drawSeiseki() {
   const list = [...agg.values()].filter((a) => a.n > 0).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ja"));
   const total = list.reduce((s, a) => s + a.n, 0);
   $("sjInfo").textContent = use.length === 1 ? `${sjMonthL(use[0])}（小売のみ）` : `${sjMonthL(use[use.length - 1])}〜${sjMonthL(use[0])}（小売のみ）`;
+  // 今月の着地見込み＝今月ここまでの小売 ÷ 済んだ日の重み × 月全体の重み（土日祝は平日の ratio 倍）
+  const cm = d.months[0];
+  let landOf = null;
+  if (anTg && anTg.month === cm && anTg.days && anTg.through) {
+    const wgt = (x) => (x.off ? anTg.ratio : 1), totalW = anTg.days.reduce((q, x) => q + wgt(x), 0);
+    const doneW = anTg.days.filter((x) => x.date <= anTg.through).reduce((q, x) => q + wgt(x), 0);
+    if (doneW) landOf = (st) => { const r = d.rows.find((x) => x.month === cm && x.staff === st); const n = r ? r.retail : 0; return { n, land: Math.round(n / doneW * totalW) }; };
+  }
   const medal = (i) => (i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : "");
   body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
-    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${sjChart(a.staff)}</div>`).join("")}</div>`;
+    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地見込み <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff)}</div>`).join("")}</div>`;
 }
 $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); });
 // ---------- 小売目標と過去の実績（分析タブから移動） ----------
@@ -51,6 +59,7 @@ let anTg = null;
 async function loadTarget() {
   try { const r = await fetch("/api/target"); anTg = await r.json(); if (!r.ok) throw 0; } catch { $("anTarget").innerHTML = '<h3>🎯 今月の小売目標</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
   drawTarget();
+  if (sj.data) drawSeiseki();
   loadPast(sjT.pastMonth);
 }
 // 過去の月の実績：月を選ぶと、その月の目標・小売の実績・週ごとの達成を出す
