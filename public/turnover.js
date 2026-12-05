@@ -387,6 +387,8 @@ function setDualScale() {
 const tick = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(1));
 function dualChartSvg(points, w, h) {
   setDualScale();
+  // 当月（途中）の点には、着地見込みの回転率を持たせる
+  if (typeof tvForecast !== "undefined" && tvForecast) points = points.map((p) => (p.month === tvForecast.month && p.rate != null && p.fc == null ? { ...p, fc: p.rate * tvForecast.factor } : p));
   const padL = 46, padR = 50, padT = 24, padB = 40;
   const iw = w - padL - padR, ih = h - padT - padB;
   const yr = (v) => padT + ih - (Math.max(0, Math.min(1, v / DUAL.rateMax))) * ih;
@@ -423,6 +425,16 @@ function dualChartSvg(points, w, h) {
       labels.push({ x, y, text: s.fmt(v), color: s.color, up: s.above });
     });
   }
+  // 着地見込み：前の月の回転率から、当月の着地見込みへ点線（オレンジ）でつなぐ
+  points.forEach((p, i) => {
+    if (p.fc == null) return;
+    const FC = "#e8710a", x = cx(i), y = yr(p.fc);
+    let j = i - 1; while (j >= 0 && points[j].rate == null) j--;
+    const x0 = j >= 0 ? cx(j) : x, y0 = j >= 0 ? yr(points[j].rate) : yr(p.rate);
+    g += `<polyline points="${x0},${y0} ${x},${p.fc > DUAL.rateMax ? padT : y}" fill="none" stroke="${FC}" stroke-width="2.5" stroke-dasharray="2 4" stroke-linecap="round"/>`;
+    g += `<circle cx="${x}" cy="${p.fc > DUAL.rateMax ? padT : y}" r="5" fill="#fff" stroke="${FC}" stroke-width="2.5"/>`;
+    g += `<text x="${x}" y="${Math.max(11, (p.fc > DUAL.rateMax ? padT : y) - 10)}" text-anchor="middle" font-size="11" font-weight="700" fill="${FC}" stroke="#fff" stroke-width="3" paint-order="stroke">着地 ${(p.fc * 100).toFixed(1)}%</text>`;
+  });
   // 数字が重ならないように、同じ月で近いときは上下に分ける
   for (const l of labels) {
     const other = labels.find((o) => o !== l && o.x === l.x);
