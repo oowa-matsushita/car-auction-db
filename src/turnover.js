@@ -431,9 +431,13 @@ export async function handleTurnover(request, env, url) {
     if (!mo) return json({ error: "月初在庫がまだ取り込まれていません" }, 404);
     const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^\s*([白黒赤青銀灰紺緑茶])\d+\s*$/, "$1").trim() || "（色不明）";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
-    const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no, first_reg, planned_price, chassis_no FROM inv_items WHERE month = ?").bind(mo).all();
-    const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no, year, first_reg_month, planned_price_man, chassis_no FROM vehicles WHERE auction_date >= ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(mo + "-01").all();
-    const { results: sold } = await db.prepare("SELECT car_name, mileage FROM sales_items WHERE month = ? AND COALESCE(is_new,0) = 0").bind(mo).all();
+    const snap = await db.prepare("SELECT value FROM app_settings WHERE key = 'stock_snapshot'").first().then((r) => (r ? JSON.parse(r.value) : null)).catch(() => null);
+    const useSnap = !!(snap && snap.date >= mo + "-01"); // 月初在庫より新しい「現在庫」があれば、それを土台にする
+    const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no, first_reg, planned_price, chassis_no FROM inv_items WHERE month = ?").bind(useSnap ? "snap" : mo).all();
+    const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no, year, first_reg_month, planned_price_man, chassis_no FROM vehicles WHERE auction_date > ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(useSnap ? snap.date : mo + "-00").all();
+    const { results: sold } = useSnap
+      ? await db.prepare("SELECT car_name, mileage FROM sales_items WHERE contract_date > ? AND COALESCE(is_new,0) = 0").bind(snap.date).all()
+      : await db.prepare("SELECT car_name, mileage FROM sales_items WHERE month = ? AND COALESCE(is_new,0) = 0").bind(mo).all();
     // グレードの表記ゆれをそろえる：（新型）などのかっこ書き・■以降のメモ・評価点・「中122」・管理番号・店名・先頭の車名を外す
     const gradeNorm = (g, car) => {
       let t = norm(g).split(/[■▼●★☆※◆◇□△▲]/)[0];
@@ -475,7 +479,7 @@ export async function handleTurnover(request, env, url) {
     }
     const out = [...models.values()].map((m) => ({ name: m.name, n: m.n, base: m.base, bought: m.bought, items: m.items.sort((a, b) => String(a[3]).localeCompare(String(b[3]), "ja") || String(a[0]).localeCompare(String(b[0]))),
       grades: [...m.grades.values()].map((g) => ({ grade: g.grade, n: g.n, colors: [...g.colors].sort((a, b) => b[1] - a[1]) })).sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
-    return json({ month: mo, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
+    return json({ month: mo, snapshot: useSnap ? snap : null, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
   }
 
   if (path === "/api/inventory" && method === "POST") {
@@ -531,6 +535,25 @@ export async function handleTurnover(request, env, url) {
       return json({ ok: true, perf, kind: "sales", linked, channels: recs.some((r) => r.customer) ? chCount : null, months: Object.fromEntries(Object.entries(byMonth).map(([k, v]) => [k, v.length])), count: recs.length });
     }
 
+    // 現在庫のスナップショット（在庫一覧表-YYYYMMDD.csv、または snapshot=YYYY-MM-DD）：月初在庫とは別に「いまの在庫」として保存
+    const snapM = url.searchParams.get("snapshot") || (!month && /在庫一覧表.*?(\d{4})(\d{2})(\d{2})/.exec(url.searchParams.get("filename") || "")?.slice(1, 4).join("-")) || "";
+    if (snapM) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(snapM)) return json({ error: "スナップショットの日付が分かりません" }, 400);
+      const hd = head.map((h) => HEADER_MAP[h] || null);
+      if (!hd.includes("stock_no")) return json({ error: "在庫Noの列がありません" }, 400);
+      const its = [];
+      for (const r of rows.slice(1)) {
+        const v = {}; hd.forEach((k, i) => { if (k) v[k] = clean(r[i]); });
+        if (!v.stock_no && !v.chassis_no) continue;
+        its.push(COLS.map((c) => { const x = v[c] ?? ""; if (!NUM.has(c)) return x; const n = Number(String(x).replace(/[,円km\s]/g, "")); return x === "" || !Number.isFinite(n) ? null : Math.round(n); }));
+      }
+      const st = [db.prepare("DELETE FROM inv_items WHERE month = 'snap'")];
+      const insS = `INSERT INTO inv_items (month, ${COLS.join(",")}) VALUES ('snap', ${COLS.map(() => "?").join(",")})`;
+      for (const it of its) st.push(db.prepare(insS).bind(...it));
+      st.push(db.prepare("INSERT INTO app_settings (key, value) VALUES ('stock_snapshot', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now','localtime')").bind(JSON.stringify({ date: snapM, filename: url.searchParams.get("filename") || "", count: its.length })));
+      for (let i = 0; i < st.length; i += 200) await db.batch(st.slice(i, i + 200));
+      return json({ ok: true, kind: "snapshot", date: snapM, count: its.length });
+    }
     if (!MONTH_RE.test(month)) return json({ error: "何月の在庫か分かりません。ファイル名に年月（例: 202610）を入れるか、「月」を選んでください" }, 400);
     const header = head.map((h) => HEADER_MAP[h] || null);
     if (!header.includes("stock_no") && !header.includes("chassis_no")) {
