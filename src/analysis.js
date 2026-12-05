@@ -317,7 +317,8 @@ export async function handleAnalysis(request, env, url) {
     if (method === "GET") {
       const r = await db.prepare("SELECT value FROM app_settings WHERE key = ?").bind("target:" + month).first();
       const target = r ? JSON.parse(r.value).retail : null;
-      const { results } = await db.prepare("SELECT month, contract_date AS d, COUNT(*) AS n FROM sales_items WHERE channel = 'retail' GROUP BY month, contract_date").all();
+      const tgSql = channelSql(url.searchParams.get("ch") === "all" ? "all" : "retail").replace(/^AND /, "");
+      const { results } = await db.prepare(`SELECT month, contract_date AS d, COUNT(*) AS n FROM sales_items s WHERE ${tgSql} GROUP BY month, contract_date`).all();
       const byDay = {};
       let through = "";
       const past = new Set();

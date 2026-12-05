@@ -4,7 +4,9 @@ const sj = { data: null, seq: 0, open: null };
 const sjT = { pastMonth: null, allMonths: null };
 let sjFcP = null; // 営業ごとに使う着地予想（切替に合わせる）
 let sjFc = null; // 着地予想（昨年の曜日合わせ＋直近の加減）
-const sjCh = () => ($("sjCh") ? $("sjCh").value : "retail");
+const sjCh = () => "retail"; // 営業ごとは小売のみ
+const tgCh = () => ($("sjTgCh") ? $("sjTgCh").value : "retail"); // 目標・過去の実績の切替
+const tgChL = () => (tgCh() === "all" ? "小売＋業販" : "小売");
 const sjChL = () => (sjCh() === "all" ? "小売＋業販" : "小売のみ");
 const sjCnt = (r) => (sjCh() === "all" ? r.n : r.retail);
 const sjMonthL = (m) => `${m.slice(0, 4)}年${Number(m.slice(5))}月`;
@@ -12,8 +14,8 @@ const sjMonthL = (m) => `${m.slice(0, 4)}年${Number(m.slice(5))}月`;
 async function loadSeiseki() {
   const seq = ++sj.seq;
   loadTarget();
-  fetch("/api/forecast").then((r) => r.json()).then((f) => { sjFc = f && f.shop ? f : null; if (sjCh() === "retail") sjFcP = sjFc; if (sj.data) drawSeiseki(); if (anTg) drawTarget(); }).catch(() => {});
-  if (sjCh() === "all") fetch("/api/forecast?ch=all").then((r) => r.json()).then((f) => { sjFcP = f && f.shop ? f : null; if (sj.data) drawSeiseki(); }).catch(() => {});
+  fetch("/api/forecast?ch=" + tgCh()).then((r) => r.json()).then((f) => { sjFc = f && f.shop ? f : null; if (sj.data) drawSeiseki(); if (anTg) drawTarget(); }).catch(() => {});
+  fetch("/api/forecast").then((r) => r.json()).then((f) => { sjFcP = f && f.shop ? f : null; if (sj.data) drawSeiseki(); }).catch(() => {});
   $("sjInfo").textContent = "読み込み中…";
   let d;
   try { const res = await fetch("/api/performance?ch=" + sjCh()); d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); }
@@ -60,12 +62,12 @@ function drawSeiseki() {
     list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地予想 <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null)}</div>`).join("")}</div>`;
 }
 $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); });
-$("sjCh").addEventListener("change", () => { sjFcP = sjCh() === "retail" ? sjFc : null; loadSeiseki(); });
+$("sjTgCh").addEventListener("change", () => { sjFc = null; loadTarget(); fetch("/api/forecast?ch=" + tgCh()).then((r) => r.json()).then((f) => { sjFc = f && f.shop ? f : null; if (anTg) drawTarget(); }).catch(() => {}); });
 // ---------- 小売目標と過去の実績（分析タブから移動） ----------
 // 日の重み：平日＝1、土日祝＝過去の小売の「土日祝1日÷平日1日」（ratio）。目標をこの重みで日ごとに配る
 let anTg = null;
 async function loadTarget() {
-  try { const r = await fetch("/api/target"); anTg = await r.json(); if (!r.ok) throw 0; } catch { $("anTarget").innerHTML = '<h3>🎯 今月の小売目標</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
+  try { const r = await fetch("/api/target?ch=" + tgCh()); anTg = await r.json(); if (!r.ok) throw 0; } catch { $("anTarget").innerHTML = '<h3>🎯 今月の小売目標</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
   drawTarget();
   if (sj.data) drawSeiseki();
   loadPast(sjT.pastMonth);
@@ -79,7 +81,7 @@ async function loadPast(month) {
   if (!month || !past.includes(month)) month = past[0];
   sjT.pastMonth = month;
   let t;
-  try { const r = await fetch("/api/target?month=" + month); t = await r.json(); if (!r.ok) throw 0; } catch { box.innerHTML = '<h3>📜 過去の実績</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
+  try { const r = await fetch("/api/target?ch=" + tgCh() + "&month=" + month); t = await r.json(); if (!r.ok) throw 0; } catch { box.innerHTML = '<h3>📜 過去の実績</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
   if (!document.body.contains(box) || $("anPast") !== box) return;
   const wgt = (x) => (x.off ? t.ratio : 1), totalW = t.days.reduce((q, x) => q + wgt(x), 0);
   const actual = t.days.reduce((q, x) => q + x.retail, 0), T = t.target;
@@ -99,13 +101,13 @@ async function loadPast(month) {
     <div class="tg-in"><select id="anPastSel">${past.map((m) => `<option value="${m}"${m === month ? " selected" : ""}>${label(m)}</option>`).join("")}</select>
       ${label(month)}の小売目標 <input type="number" id="anPastIn" min="0" step="1" value="${T ?? ""}" placeholder="未設定" style="width:80px"> 台 <button class="btn btn-ok" id="anPastSave" style="padding:3px 12px">保存</button></div>
     <div class="tg-kpis">
-      <div><span>小売の実績</span><b>${actual}台</b><em>${T ? `目標 ${T}台の ${pct}%` : "目標が未設定"}</em></div>
+      <div><span>${tgChL()}の実績</span><b>${actual}台</b><em>${T ? `目標 ${T}台の ${pct}%` : "目標が未設定"}</em></div>
       <div><span>結果</span><b>${T ? (pct >= 100 ? '<span class="st up">達成</span>' : pct >= 95 ? '<span class="st on">ほぼ達成</span>' : '<span class="st dn">未達</span>') : "—"}</b><em>${T ? `目標との差 ${actual - T >= 0 ? "+" : ""}${actual - T}台` : "目標を入れると表示"}</em></div>
       <div><span>1日あたり</span><b>${(actual / t.days.length).toFixed(1)}台</b><em>平日 ${avg(wk).toFixed(1)}台・土日祝 ${avg(off).toFixed(1)}台</em></div>
       <div><span>日数</span><b>${t.days.length}日</b><em>平日${wk.length}日・土日祝${off.length}日</em></div>
     </div>
     <table class="tv-table tg-table"><thead><tr><th>週</th><th style="text-align:left">期間</th><th>週の目標</th><th>実績</th><th>目標との差</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="tv-note" style="margin-top:4px">実績は小売のみ。週の目標は月の目標を、平日1日＝1・土日祝1日＝${t.ratio}の重みで日数に割り振ったものです。</div>`;
+    <div class="tv-note" style="margin-top:4px">実績は${tgChL()}のみ。週の目標は月の目標を、平日1日＝1・土日祝1日＝${t.ratio}の重みで日数に割り振ったものです。</div>`;
   box.querySelector("#anPastSel").onchange = (e) => loadPast(e.target.value);
   const save = async () => {
     const v = box.querySelector("#anPastIn").value; if (v === "" || !(Number(v) >= 0)) return alert("目標の台数を入れてください");
@@ -160,7 +162,7 @@ function drawTarget() {
       <div><span>残りで必要</span><b>${need}台</b><em>平日 ${perW.toFixed(1)}台/日・土日祝 ${(perW * t.ratio).toFixed(1)}台/日（残り 平日${restWk}日・土日祝${restOff}日）</em></div>
     </div>
     <table class="tv-table tg-table"><thead><tr><th>週</th><th style="text-align:left">期間</th><th>平日</th><th>土日祝</th><th>週の目標</th><th>累計目標</th><th>実績</th><th>着地予想</th><th>目標との差</th><th>状態</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="tv-note" style="margin-top:4px">週の目標＝月の目標を日数で割り振ったもの（平日1日＝1、土日祝1日＝${t.ratio}として計算。過去の小売の実績から）。実績は小売のみ・契約日で数えます。途中の週は、済んだ日の分の目標と比べています。</div>`;
+    <div class="tv-note" style="margin-top:4px">週の目標＝月の目標を日数で割り振ったもの（平日1日＝1、土日祝1日＝${t.ratio}として計算。過去の小売の実績から）。実績は${tgChL()}・契約日で数えます。途中の週は、済んだ日の分の目標と比べています。</div>`;
   bindTg();
 }
 function bindTg() {
