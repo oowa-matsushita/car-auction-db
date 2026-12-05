@@ -56,7 +56,7 @@ function drawSeiseki() {
   $("sjInfo").textContent = use.length === 1 ? `${sjMonthL(use[0])}（${sjChL()}）` : `${sjMonthL(use[use.length - 1])}〜${sjMonthL(use[0])}（${sjChL()}）`;
   // 今月の着地予想＝ここまでの実績＋残りの日の「昨年の同じ曜日の実績」×直近の昨年比（年末年始休みは0）
   const cm = d.months[0];
-  const landOf = sjFcP && sjFcP.month === cm ? (st) => { const f = sjFcP.staff[st]; return f ? { n: f.actual, land: f.forecast } : { n: 0, land: 0 }; } : null;
+  const landOf = sjFcP && sjFcP.month === cm && (use.length === 1 ? use[0] === cm : true) ? (st) => { const f = sjFcP.staff[st]; return f ? { n: f.actual, land: f.forecast } : { n: 0, land: 0 }; } : null;
   // 同じ台数の人は同じ順位・同じメダル（1位が2人なら次は3位）
   const rankOf = (a) => 1 + list.filter((x) => x.n > a.n).length;
   const medal = (a) => { const r = rankOf(a); return r === 1 ? "🥇 " : r === 2 ? "🥈 " : r === 3 ? "🥉 " : ""; };
