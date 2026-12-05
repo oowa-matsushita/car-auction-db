@@ -409,7 +409,21 @@ export async function handleTurnover(request, env, url) {
       const nm = modelName(c); if (nm && t.toUpperCase().startsWith(nm.toUpperCase())) t = t.slice(nm.length).trim();
       return gradeCore(t.replace(/^[:：\-\s]+/, "")) || "（グレード不明）";
     };
-    const { results } = await db.prepare("SELECT car_name, grade, color, contract_date FROM sales_items WHERE contract_date >= ? AND COALESCE(channel,'') != 'exclude'").bind(from).all();
+    const { results } = await db.prepare("SELECT car_name, grade, color, contract_date, mileage, chassis_no, stock_no FROM sales_items WHERE contract_date >= ? AND COALESCE(channel,'') != 'exclude'").bind(from).all();
+    // 年式：在庫（月初・現在庫）と仕入れ台帳から、車台番号・在庫番号、なければ「同じ車種で走行距離が近い（±300km）」ものを探す
+    const frY = (t) => { const m = norm(t).match(/^(令和|平成|昭和)\s*0*(\d{1,2})年/); return m ? `${{ 令和: "R", 平成: "H", 昭和: "S" }[m[1]]}${Number(m[2])}` : ""; };
+    const yrOf = (y) => (Number(y) >= 2019 ? "R" + (Number(y) - 2018) : Number(y) >= 1989 ? "H" + (Number(y) - 1988) : "");
+    const { results: pi } = await db.prepare("SELECT car_name, first_reg, mileage_km, chassis_no, stock_no FROM inv_items").all();
+    const { results: pv } = await db.prepare("SELECT car_name, year, mileage_km, chassis_no, control_no FROM vehicles WHERE year > 0 AND COALESCE(bid_price_man,0) > 0").all();
+    const pool = new Map(), byCh = new Map(), bySn = new Map();
+    const cn = (x) => String(x || "").toUpperCase().replace(/[-－‐\s　]/g, "");
+    for (const r of pi) { const y = frY(r.first_reg); if (!y) continue; const e = { km: r.mileage_km, y }; (pool.get(modelKey(r.car_name)) || pool.set(modelKey(r.car_name), []).get(modelKey(r.car_name))).push(e); if (cn(r.chassis_no).length >= 5) byCh.set(cn(r.chassis_no), y); if (r.stock_no) bySn.set(r.stock_no, y); }
+    for (const r of pv) { const y = yrOf(r.year); if (!y) continue; const e = { km: r.mileage_km, y }; (pool.get(modelKey(r.car_name)) || pool.set(modelKey(r.car_name), []).get(modelKey(r.car_name))).push(e); if (cn(r.chassis_no).length >= 5) byCh.set(cn(r.chassis_no), y); if (r.control_no) bySn.set(r.control_no, y); }
+    const yearOf = (r) => {
+      let y = (cn(r.chassis_no).length >= 5 && byCh.get(cn(r.chassis_no))) || (r.stock_no && bySn.get(r.stock_no)) || "";
+      if (!y && r.mileage != null) { let bd = 301; for (const e of pool.get(modelKey(r.car_name)) || []) { if (e.km == null) continue; const d = Math.abs(e.km - r.mileage); if (d < bd) { bd = d; y = e.y; } } }
+      return y || "不明";
+    };
     const models = {};
     let withColor = 0;
     for (const r of results) {
@@ -419,8 +433,9 @@ export async function handleTurnover(request, env, url) {
       if (r.color) withColor++;
       const col = r.color ? cleanColor(r.color) : "（色不明）", gr = gradeNorm(r.grade, r.car_name);
       m.colors[col] = (m.colors[col] || 0) + 1;
-      const g = (m.grades[gr] ||= { n: 0, colors: {} });
+      const g = (m.grades[gr] ||= { n: 0, colors: {}, years: {} });
       g.n++; g.colors[col] = (g.colors[col] || 0) + 1;
+      const yr = yearOf(r); g.years ||= {}; g.years[yr] = (g.years[yr] || 0) + 1;
     }
     return json({ from, total: results.length, with_color: withColor, models });
   }
