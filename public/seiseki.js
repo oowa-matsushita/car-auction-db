@@ -2,16 +2,21 @@
 // ---------- 成績：営業（担当者）ごとの販売台数（小売のみ） ----------
 const sj = { data: null, seq: 0, open: null };
 const sjT = { pastMonth: null, allMonths: null };
+let sjFcP = null; // 営業ごとに使う着地予想（切替に合わせる）
 let sjFc = null; // 着地予想（昨年の曜日合わせ＋直近の加減）
+const sjCh = () => ($("sjCh") ? $("sjCh").value : "retail");
+const sjChL = () => (sjCh() === "all" ? "小売＋業販" : "小売のみ");
+const sjCnt = (r) => (sjCh() === "all" ? r.n : r.retail);
 const sjMonthL = (m) => `${m.slice(0, 4)}年${Number(m.slice(5))}月`;
 
 async function loadSeiseki() {
   const seq = ++sj.seq;
   loadTarget();
-  fetch("/api/forecast").then((r) => r.json()).then((f) => { sjFc = f && f.shop ? f : null; if (sj.data) drawSeiseki(); if (anTg) drawTarget(); }).catch(() => {});
+  fetch("/api/forecast").then((r) => r.json()).then((f) => { sjFc = f && f.shop ? f : null; if (sjCh() === "retail") sjFcP = sjFc; if (sj.data) drawSeiseki(); if (anTg) drawTarget(); }).catch(() => {});
+  if (sjCh() === "all") fetch("/api/forecast?ch=all").then((r) => r.json()).then((f) => { sjFcP = f && f.shop ? f : null; if (sj.data) drawSeiseki(); }).catch(() => {});
   $("sjInfo").textContent = "読み込み中…";
   let d;
-  try { const res = await fetch("/api/performance?ch=retail"); d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); }
+  try { const res = await fetch("/api/performance?ch=" + sjCh()); d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); }
   catch (e) { $("sjInfo").textContent = "❌ 読み込めませんでした（" + e.message + "）"; return; }
   if (seq !== sj.seq) return;
   sj.data = d;
@@ -26,7 +31,7 @@ async function loadSeiseki() {
 // 担当者を押したとき：直近3か月の月ごとの販売台数（小売のみ）を棒グラフで出す
 function sjChart(st, land) {
   const d = sj.data, ms = d.months.slice(0, 3).reverse();
-  const vals = ms.map((m) => { const r = d.rows.find((x) => x.month === m && x.staff === st); return r ? r.retail : 0; });
+  const vals = ms.map((m) => { const r = d.rows.find((x) => x.month === m && x.staff === st); return r ? sjCnt(r) : 0; });
   const mx = Math.max(...vals, land || 0, 1), W = 360, H = 150, bw = 70, gap = (W - bw * ms.length) / (ms.length + 1);
   const bars = vals.map((v, i) => {
     const x = gap + i * (bw + gap), hh = (v / mx) * (H - 52), cur = i === ms.length - 1 && ms[i] === d.months[0], lh = cur && land != null ? (land / mx) * (H - 52) : 0;
@@ -34,7 +39,7 @@ function sjChart(st, land) {
     const vy = lh > hh ? H - 32 - hh : H - 32 - hh;
     return `${dash}<rect x="${x}" y="${H - 28 - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="4" fill="#10b8c4"/><text x="${x + bw / 2}" y="${vy}" text-anchor="middle" font-size="15" font-weight="800" fill="#13234a">${v}台</text><text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#334">${Number(ms[i].slice(5))}月${cur ? "（途中）" : ""}</text>`;
   }).join("");
-  return `<div style="margin:2px 0 8px"><b style="font-size:12px;color:#13234a">直近3か月の販売台数（小売）</b><svg width="100%" viewBox="0 0 ${W} ${H}" style="max-width:${W}px;display:block">${bars}</svg></div>`;
+  return `<div style="margin:2px 0 8px"><b style="font-size:12px;color:#13234a">直近3か月の販売台数（${sjCh() === "all" ? "小売＋業販" : "小売"}）</b><svg width="100%" viewBox="0 0 ${W} ${H}" style="max-width:${W}px;display:block">${bars}</svg></div>`;
 }
 
 function drawSeiseki() {
@@ -43,18 +48,19 @@ function drawSeiseki() {
   const v = $("sjSpan").value;
   const use = v === "all" ? d.months : v === "3" ? d.months.slice(0, 3) : [v];
   const agg = new Map();
-  for (const r of d.rows) { if (!use.includes(r.month)) continue; const a = agg.get(r.staff) || { staff: r.staff, name: r.name, n: 0 }; a.n += r.retail; agg.set(r.staff, a); }
+  for (const r of d.rows) { if (!use.includes(r.month)) continue; const a = agg.get(r.staff) || { staff: r.staff, name: r.name, n: 0 }; a.n += sjCnt(r); agg.set(r.staff, a); }
   const list = [...agg.values()].filter((a) => a.n > 0).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ja"));
   const total = list.reduce((s, a) => s + a.n, 0);
-  $("sjInfo").textContent = use.length === 1 ? `${sjMonthL(use[0])}（小売のみ）` : `${sjMonthL(use[use.length - 1])}〜${sjMonthL(use[0])}（小売のみ）`;
+  $("sjInfo").textContent = use.length === 1 ? `${sjMonthL(use[0])}（${sjChL()}）` : `${sjMonthL(use[use.length - 1])}〜${sjMonthL(use[0])}（${sjChL()}）`;
   // 今月の着地予想＝ここまでの実績＋残りの日の「昨年の同じ曜日の実績」×直近の昨年比（年末年始休みは0）
   const cm = d.months[0];
-  const landOf = sjFc && sjFc.month === cm ? (st) => { const f = sjFc.staff[st]; return f ? { n: f.actual, land: f.forecast } : { n: 0, land: 0 }; } : null;
+  const landOf = sjFcP && sjFcP.month === cm ? (st) => { const f = sjFcP.staff[st]; return f ? { n: f.actual, land: f.forecast } : { n: 0, land: 0 }; } : null;
   const medal = (i) => (i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : "");
   body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
     list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地予想 <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null)}</div>`).join("")}</div>`;
 }
 $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); });
+$("sjCh").addEventListener("change", () => { sjFcP = sjCh() === "retail" ? sjFc : null; loadSeiseki(); });
 // ---------- 小売目標と過去の実績（分析タブから移動） ----------
 // 日の重み：平日＝1、土日祝＝過去の小売の「土日祝1日÷平日1日」（ratio）。目標をこの重みで日ごとに配る
 let anTg = null;

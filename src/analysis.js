@@ -259,8 +259,9 @@ export async function handleAnalysis(request, env, url) {
     const cur = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), lyMonth = `${Number(cur.slice(0, 4)) - 1}${cur.slice(4)}`;
     const closed = (d) => { const md = d.slice(5); return md >= "12-29" || md <= "01-02"; };
     const shift = (d, n) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400e3).toISOString().slice(0, 10);
-    const { results } = await db.prepare("SELECT month, staff, contract_date AS d FROM sales_items WHERE channel = 'retail' AND month IN (?, ?)").bind(cur, lyMonth).all();
-    const { results: allSt } = await db.prepare("SELECT DISTINCT staff FROM sales_items WHERE channel = 'retail' AND staff IS NOT NULL AND staff <> ''").all();
+    const chSql = channelSql(url.searchParams.get("ch") === "all" ? "all" : "retail").replace(/^AND /, "");
+    const { results } = await db.prepare(`SELECT month, staff, contract_date AS d FROM sales_items s WHERE ${chSql} AND month IN (?, ?)`).bind(cur, lyMonth).all();
+    const { results: allSt } = await db.prepare(`SELECT DISTINCT staff FROM sales_items s WHERE ${chSql} AND staff IS NOT NULL AND staff <> ''`).all();
     const norm = (x) => String(x).normalize("NFKC").replace(/^業販[)）]/, "").replace(/\s+/g, "");
     const keys = [...new Set(allSt.map((r) => norm(r.staff)))];
     const full = (k) => { const c = keys.filter((x) => x !== k && x.startsWith(k)); return c.length === 1 ? c[0] : k; };
