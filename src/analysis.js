@@ -281,7 +281,7 @@ export async function handleAnalysis(request, env, url) {
     const curDays = daysOfMonth(cur), lyDays = daysOfMonth(lyMonth).filter((d) => !closed(d));
     const done = curDays.filter((d) => d <= through && !closed(d)), rest = curDays.filter((d) => d > through && !closed(d));
     const closedDays = curDays.filter(closed);
-    const calc = (by, prior) => {
+    const calc = (by, prior, shopRef) => {
       const avg = { off: 0, wk: 0 }, cn = { off: 0, wk: 0 };
       for (const d of lyDays) { const t = isOffDay(d) ? "off" : "wk"; avg[t] += by[d] || 0; cn[t]++; }
       for (const t of ["off", "wk"]) avg[t] = cn[t] ? avg[t] / cn[t] : 0;
@@ -295,7 +295,8 @@ export async function handleAnalysis(request, env, url) {
         // 個人：昨年の実績が少ない人（新しい担当者など）は、今月ここまでのペース（土日祝の重みつき）をまぜて予想する
         const ratio = avg.wk ? avg.off / avg.wk : 1.8, wt = (d) => (isOffDay(d) ? ratio : 1);
         const wDone = done.reduce((q, d) => q + wt(d), 0), wRest = rest.reduce((q, d) => q + wt(d), 0);
-        const pace = wDone ? A / wDone * wRest : 0, w = Math.min(1, lyTot / 15);
+        // 昨年いなかった人：今月ここまでの台数を、店全体の昨年の「同じ日々」に対する割合とみなし、店の昨年の残りの日の実績（曜日合わせ）にあてはめる
+        const pace = shopRef && shopRef.ly_done > 0 ? A / shopRef.ly_done * shopRef.ly_rest : (wDone ? A / wDone * wRest : 0), w = Math.min(1, lyTot / 15);
         est = w * f * R + (1 - w) * pace;
       }
       return { actual: A, ly_done: Math.round(B * 10) / 10, ly_rest: Math.round(R * 10) / 10, ly_total: lyTot, factor: Math.round(f * 100) / 100, forecast: Math.round(A + est) };
@@ -303,7 +304,7 @@ export async function handleAnalysis(request, env, url) {
     const byLy = (m) => (src) => Object.fromEntries(Object.entries(src).filter(([d]) => d.slice(0, 7) === m));
     const shop = calc({ ...byLy(lyMonth)(tot), ...byLy(cur)(tot) });
     const staff = {};
-    for (const [k, by] of Object.entries(per)) if (Object.keys(by).some((d) => d.slice(0, 7) === cur)) staff[k] = calc({ ...byLy(lyMonth)(by), ...byLy(cur)(by) }, shop.factor);
+    for (const [k, by] of Object.entries(per)) if (Object.keys(by).some((d) => d.slice(0, 7) === cur)) staff[k] = calc({ ...byLy(lyMonth)(by), ...byLy(cur)(by) }, shop.factor, shop);
     return json({ month: cur, through, ly_month: lyMonth, closed: closedDays, rest_days: rest.length, shop, staff });
   }
 
