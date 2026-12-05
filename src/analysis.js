@@ -254,6 +254,45 @@ export async function handleAnalysis(request, env, url) {
     return json({ months: fin(months), weeks: fin(weeks), days: fin(days), dealer: { months: dm, weeks: dw, days: dd } });
   }
 
+  // 今月の着地予想（店と個人）：昨年の同じ月を「曜日を合わせて」（364日前）当てはめ、今月ここまでの実績の昨年比で加減する。年末年始休み（12/29〜1/2）は売れない日として数える
+  if (path === "/api/forecast" && method === "GET") {
+    const cur = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), lyMonth = `${Number(cur.slice(0, 4)) - 1}${cur.slice(4)}`;
+    const closed = (d) => { const md = d.slice(5); return md >= "12-29" || md <= "01-02"; };
+    const shift = (d, n) => new Date(new Date(d + "T00:00:00Z").getTime() + n * 86400e3).toISOString().slice(0, 10);
+    const { results } = await db.prepare("SELECT month, staff, contract_date AS d FROM sales_items WHERE channel = 'retail' AND month IN (?, ?)").bind(cur, lyMonth).all();
+    const { results: allSt } = await db.prepare("SELECT DISTINCT staff FROM sales_items WHERE channel = 'retail' AND staff IS NOT NULL AND staff <> ''").all();
+    const norm = (x) => String(x).normalize("NFKC").replace(/^業販[)）]/, "").replace(/\s+/g, "");
+    const keys = [...new Set(allSt.map((r) => norm(r.staff)))];
+    const full = (k) => { const c = keys.filter((x) => x !== k && x.startsWith(k)); return c.length === 1 ? c[0] : k; };
+    const tot = {}, per = {};
+    for (const r of results) {
+      if (!r.d) continue;
+      tot[r.d] = (tot[r.d] || 0) + 1;
+      if (r.staff) { const k = full(norm(r.staff)); ((per[k] ||= {})[r.d] = (per[k][r.d] || 0) + 1); }
+    }
+    let through = "";
+    for (const r of results) if (r.month === cur && r.d > through) through = r.d;
+    if (!through) return json({ month: cur, through: "", shop: null, staff: {} });
+    const curDays = daysOfMonth(cur), lyDays = daysOfMonth(lyMonth).filter((d) => !closed(d));
+    const done = curDays.filter((d) => d <= through && !closed(d)), rest = curDays.filter((d) => d > through && !closed(d));
+    const closedDays = curDays.filter(closed);
+    const calc = (by, prior) => {
+      const avg = { off: 0, wk: 0 }, cn = { off: 0, wk: 0 };
+      for (const d of lyDays) { const t = isOffDay(d) ? "off" : "wk"; avg[t] += by[d] || 0; cn[t]++; }
+      for (const t of ["off", "wk"]) avg[t] = cn[t] ? avg[t] / cn[t] : 0;
+      // 曜日を合わせた昨年の日（364日前）。昨年が休みや月の外なら、昨年の同じ種類の日（平日／土日祝）の平均で代える
+      const base = (d) => { const l = shift(d, -364); return l.slice(0, 7) === lyMonth && !closed(l) ? (by[l] || 0) : avg[isOffDay(d) ? "off" : "wk"]; };
+      const A = done.reduce((q, d) => q + (by[d] || 0), 0), B = done.reduce((q, d) => q + base(d), 0), R = rest.reduce((q, d) => q + base(d), 0);
+      const f = prior == null ? Math.min(1.6, Math.max(0.6, (A + 12) / (B + 12))) : Math.min(1.8, Math.max(0.5, (A + prior * 4) / (B + 4)));
+      return { actual: A, ly_done: Math.round(B * 10) / 10, ly_rest: Math.round(R * 10) / 10, ly_total: Object.entries(by).filter(([d]) => d.slice(0, 7) === lyMonth).reduce((q, [, v]) => q + v, 0), factor: Math.round(f * 100) / 100, forecast: Math.round(A + f * R) };
+    };
+    const byLy = (m) => (src) => Object.fromEntries(Object.entries(src).filter(([d]) => d.slice(0, 7) === m));
+    const shop = calc({ ...byLy(lyMonth)(tot), ...byLy(cur)(tot) });
+    const staff = {};
+    for (const [k, by] of Object.entries(per)) if (Object.keys(by).some((d) => d.slice(0, 7) === cur)) staff[k] = calc({ ...byLy(lyMonth)(by), ...byLy(cur)(by) }, shop.factor);
+    return json({ month: cur, through, ly_month: lyMonth, closed: closedDays, rest_days: rest.length, shop, staff });
+  }
+
   // 今月の小売台数の目標（月ごとに保存。みんなで共通）と、その月の日ごとの小売台数
   if (path === "/api/target") {
     const month = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);

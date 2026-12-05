@@ -2,11 +2,13 @@
 // ---------- 成績：営業（担当者）ごとの販売台数（小売のみ） ----------
 const sj = { data: null, seq: 0, open: null };
 const sjT = { pastMonth: null, allMonths: null };
+let sjFc = null; // 着地予想（昨年の曜日合わせ＋直近の加減）
 const sjMonthL = (m) => `${m.slice(0, 4)}年${Number(m.slice(5))}月`;
 
 async function loadSeiseki() {
   const seq = ++sj.seq;
   loadTarget();
+  fetch("/api/forecast").then((r) => r.json()).then((f) => { sjFc = f && f.shop ? f : null; if (sj.data) drawSeiseki(); if (anTg) drawTarget(); }).catch(() => {});
   $("sjInfo").textContent = "読み込み中…";
   let d;
   try { const res = await fetch("/api/performance?ch=retail"); d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); }
@@ -45,17 +47,12 @@ function drawSeiseki() {
   const list = [...agg.values()].filter((a) => a.n > 0).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ja"));
   const total = list.reduce((s, a) => s + a.n, 0);
   $("sjInfo").textContent = use.length === 1 ? `${sjMonthL(use[0])}（小売のみ）` : `${sjMonthL(use[use.length - 1])}〜${sjMonthL(use[0])}（小売のみ）`;
-  // 今月の着地見込み＝今月ここまでの小売 ÷ 済んだ日の重み × 月全体の重み（土日祝は平日の ratio 倍）
+  // 今月の着地予想＝ここまでの実績＋残りの日の「昨年の同じ曜日の実績」×直近の昨年比（年末年始休みは0）
   const cm = d.months[0];
-  let landOf = null;
-  if (anTg && anTg.month === cm && anTg.days && anTg.through) {
-    const wgt = (x) => (x.off ? anTg.ratio : 1), totalW = anTg.days.reduce((q, x) => q + wgt(x), 0);
-    const doneW = anTg.days.filter((x) => x.date <= anTg.through).reduce((q, x) => q + wgt(x), 0);
-    if (doneW) landOf = (st) => { const r = d.rows.find((x) => x.month === cm && x.staff === st); const n = r ? r.retail : 0; return { n, land: Math.round(n / doneW * totalW) }; };
-  }
+  const landOf = sjFc && sjFc.month === cm ? (st) => { const f = sjFc.staff[st]; return f ? { n: f.actual, land: f.forecast } : { n: 0, land: 0 }; } : null;
   const medal = (i) => (i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : "");
   body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
-    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地見込み <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null)}</div>`).join("")}</div>`;
+    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地予想 <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null)}</div>`).join("")}</div>`;
 }
 $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); });
 // ---------- 小売目標と過去の実績（分析タブから移動） ----------
@@ -153,6 +150,7 @@ function drawTarget() {
       <div><span>今日までの目標</span><b>${Math.round(planToDate)}台</b><em>差 ${actual - Math.round(planToDate) >= 0 ? "+" : ""}${actual - Math.round(planToDate)}台</em></div>
       <div><span>進み具合</span><b>${status(actual, planToDate) || "—"}</b><em>±5%以内をオンピッチ</em></div>
       <div><span>このままの着地見込み</span><b>${land}台</b><em>目標まで ${land - T >= 0 ? "+" : ""}${land - T}台</em></div>
+      ${sjFc && sjFc.month === t.month ? `<div><span>着地予想（昨年の曜日合わせ＋直近）</span><b>${sjFc.shop.forecast}台</b><em>${T != null ? `目標まで ${sjFc.shop.forecast - T >= 0 ? "+" : ""}${sjFc.shop.forecast - T}台・` : ""}昨年${Number(sjFc.ly_month.slice(5))}月 ${sjFc.shop.ly_total}台・直近の昨年比 ×${sjFc.shop.factor}${sjFc.closed.length ? `・年末年始休み${Number(sjFc.closed[0].slice(5, 7))}/${Number(sjFc.closed[0].slice(8))}〜を除く` : ""}</em></div>` : ""}
       <div><span>残りで必要</span><b>${need}台</b><em>平日 ${perW.toFixed(1)}台/日・土日祝 ${(perW * t.ratio).toFixed(1)}台/日（残り 平日${restWk}日・土日祝${restOff}日）</em></div>
     </div>
     <table class="tv-table tg-table"><thead><tr><th>週</th><th style="text-align:left">期間</th><th>平日</th><th>土日祝</th><th>週の目標</th><th>累計目標</th><th>実績</th><th>着地予想</th><th>目標との差</th><th>状態</th></tr></thead><tbody>${rows}</tbody></table>
