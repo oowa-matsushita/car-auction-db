@@ -211,6 +211,12 @@
   .adv-col.grow { background: #effaf2; border: 1px solid #b9e3c5; } .adv-col.grow h4 { color: #1f7a3a; }
   .adv-col.slow { background: #fff4f1; border: 1px solid #f3c4b6; } .adv-col.slow h4 { color: #b23b1e; }
   .adv-col.upc { background: #f4f1ff; border: 1px solid #d3c8ff; } .adv-col.upc h4 { color: #5b3fd6; }
+  .sj-total { font-size: 13px; color: #556; margin: 0 0 8px; } .sj-total b { font-size: 18px; color: #13234a; }
+  .sj-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .sj-person { background: #fff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(20,35,74,.1); min-width: 0; }
+  .sj-ph { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #e6ebf5; padding-bottom: 4px; margin-bottom: 4px; }
+  .sj-nm { font-weight: 700; color: #13234a; font-size: 14px; } .sj-n { color: #556; font-size: 12px; } .sj-n b { font-size: 22px; color: #0a8f9a; }
+  @media (max-width: 760px) { .sj-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .tg { border: 1px solid #c9d8f5; background: linear-gradient(135deg, #f1f6ff, #fff); }
   .tg-in { font-size: 14px; } .tg-in input { width: 80px; font-size: 16px; font-weight: 700; text-align: right; padding: 2px 6px; }
   .an-pur .seg { display: inline-flex; margin-right: 10px; } .an-pur .seg button { border: 1px solid #b9c4d6; background: #fff; padding: 3px 14px; font-size: 12px; cursor: pointer; } .an-pur .seg button:first-child { border-radius: 14px 0 0 14px; } .an-pur .seg button:last-child { border-radius: 0 14px 14px 0; border-left: 0; } .an-pur .seg button.on { background: #13234a; color: #fff; border-color: #13234a; }
@@ -1181,7 +1187,7 @@ watchProgress();
 <script src="turnover.js"></script>
 <script src="news.js"></script>
 <script src="analysis.js?v=1204g"></script>
-<script src="seiseki.js?v=1204i"></script>
+<script src="seiseki.js?v=1205a"></script>
 <script src="position.js"></script>
 <script src="stock.js?v=1204h"></script>
 </body>

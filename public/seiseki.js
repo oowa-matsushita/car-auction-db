@@ -40,19 +40,11 @@ function drawSeiseki() {
   const list = [...agg.values()].filter((a) => a.n > 0).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "ja"));
   const total = list.reduce((s, a) => s + a.n, 0);
   $("sjInfo").textContent = use.length === 1 ? `${sjMonthL(use[0])}（小売のみ）` : `${sjMonthL(use[use.length - 1])}〜${sjMonthL(use[0])}（小売のみ）`;
-  body.innerHTML = `<div class="sj-card" style="max-width:720px"><table class="sj-tb"><thead><tr><th>営業</th><th>販売台数</th></tr></thead><tbody>${
-    list.map((a) => `<tr class="sj-row${sj.open === a.staff ? " on" : ""}" data-st="${h(a.staff)}"><td>${sj.open === a.staff ? "▼" : "▶"} ${h(a.name)}</td><td><b>${a.n}台</b></td></tr>${sj.open === a.staff ? `<tr class="sj-det"><td colspan="2">${sjChart(a.staff)}</td></tr>` : ""}`).join("")}</tbody><tfoot><tr><td><b>合計</b></td><td><b>${total}台</b></td></tr></tfoot></table></div>`;
+  const medal = (i) => (i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : "");
+  body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
+    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${sjChart(a.staff)}</div>`).join("")}</div>`;
 }
 $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); });
-// 担当者の行を押すと、その人が販売した車の一覧を、行の下に開く
-$("sjBody").addEventListener("click", async (e) => {
-  const tr = e.target.closest("tr.sj-row"); if (!tr) return;
-  if ($("sjSpan").value !== (sj.data.months[0] || "")) return; // 過去の月・期間はグラフを出さない（当月だけ）
-  const st = tr.dataset.st;
-  sj.open = sj.open === st ? null : st;
-  drawSeiseki();
-});
-
 // ---------- 小売目標と過去の実績（分析タブから移動） ----------
 // 日の重み：平日＝1、土日祝＝過去の小売の「土日祝1日÷平日1日」（ratio）。目標をこの重みで日ごとに配る
 let anTg = null;
