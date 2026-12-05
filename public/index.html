@@ -121,7 +121,7 @@
   .sk-card h3 { margin: 0 0 6px; font-size: 16px; color: #13234a; } .sk-card h3 b { font-size: 22px; margin-left: 8px; }
   .sk-tb { border-collapse: collapse; font-size: 13px; width: 100%; } .sk-tb td, .sk-tb th { padding: 4px 10px 4px 0; border-bottom: 1px solid #edf0f5; text-align: left; vertical-align: top; } .sk-tb th { background: #e9eef5; padding-left: 6px; }
   .sk-search { position: relative; max-width: 760px; margin: 6px auto 4px; padding: 0 12px; }
-  #skQ { width: 100%; box-sizing: border-box; font-size: 16px; padding: 7px 12px; border: 2px solid #10b8c4; border-radius: 8px; outline: none; background: #fff; }
+  .sk-search { display: flex; gap: 6px; align-items: center; } .sk-search select { font-size: 15px; padding: 7px 6px; border: 2px solid #10b8c4; border-radius: 8px; background: #fff; max-width: 34%; } #skQ { flex: 1; min-width: 0; width: auto; box-sizing: border-box; font-size: 16px; padding: 7px 12px; border: 2px solid #10b8c4; border-radius: 8px; outline: none; background: #fff; }
   .sk-sug { position: absolute; left: 12px; right: 12px; top: 42px; background: #fff; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.2); z-index: 20; max-height: 240px; overflow: auto; }
   .sk-sug div { padding: 6px 12px; font-size: 14px; cursor: pointer; display: flex; justify-content: space-between; border-bottom: 1px solid #f0f2f6; } .sk-sug div b { color: #13234a; } .sk-sug div.on, .sk-sug div:hover { background: #e3f6f8; }
   .sk-card { max-width: 900px; margin-left: auto; margin-right: auto; }
@@ -599,7 +599,7 @@
   </div>
   <div class="nw-body" id="skBodyWrap">
     <div class="sk-views"><button id="skBtnGrid" class="on">🎨 色×グレード</button><button id="skBtnPrice">💴 価格変更と反響</button><button id="skBtnYear">📅 年式×グレード</button><button id="skBtnTurn">🔄 グレード回転率</button></div>
-    <div class="sk-search"><input type="search" id="skQ" placeholder="🔍 車種を入力（例：BOX → N-BOX）" autocomplete="off"><div id="skSug" class="sk-sug" hidden></div></div>
+    <div class="sk-search"><select id="skMk" title="メーカー"><option value="">メーカー</option></select><select id="skMd" title="車種" disabled><option value="">車種</option></select><input type="search" id="skQ" placeholder="🔍 車種を入力（例：BOX → N-BOX）" autocomplete="off"><div id="skSug" class="sk-sug" hidden></div></div>
     <div id="skChart"></div>
     <div id="skBody"></div>
     <div id="skSimilar"></div>
@@ -1190,6 +1190,6 @@ watchProgress();
 <script src="analysis.js?v=1204g"></script>
 <script src="seiseki.js?v=1205k"></script>
 <script src="position.js"></script>
-<script src="stock.js?v=1205c"></script>
+<script src="stock.js?v=1205d"></script>
 </body>
 </html>

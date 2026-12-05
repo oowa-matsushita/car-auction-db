@@ -448,8 +448,8 @@ export async function handleTurnover(request, env, url) {
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
     const snap = await db.prepare("SELECT value FROM app_settings WHERE key = 'stock_snapshot'").first().then((r) => (r ? JSON.parse(r.value) : null)).catch(() => null);
     const useSnap = !!(snap && snap.date >= mo + "-01"); // 月初在庫より新しい「現在庫」があれば、それを土台にする
-    const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no, first_reg, planned_price, chassis_no FROM inv_items WHERE month = ?").bind(useSnap ? "snap" : mo).all();
-    const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no, year, first_reg_month, planned_price_man, chassis_no FROM vehicles WHERE auction_date > ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(useSnap ? snap.date : mo + "-00").all();
+    const { results: inv } = await db.prepare("SELECT car_name, maker, grade, color, mileage_km, stock_no, first_reg, planned_price, chassis_no FROM inv_items WHERE month = ?").bind(useSnap ? "snap" : mo).all();
+    const { results: buy } = await db.prepare(`SELECT car_name, maker, grade, color, mileage_km, control_no, year, first_reg_month, planned_price_man, chassis_no FROM vehicles WHERE auction_date > ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(useSnap ? snap.date : mo + "-00").all();
     const { results: sold } = useSnap
       ? await db.prepare("SELECT car_name, mileage FROM sales_items WHERE contract_date > ? AND COALESCE(is_new,0) = 0").bind(snap.date).all()
       : await db.prepare("SELECT car_name, mileage FROM sales_items WHERE month = ? AND COALESCE(is_new,0) = 0").bind(mo).all();
@@ -473,6 +473,9 @@ export async function handleTurnover(request, env, url) {
       ...inv.map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: gradeNorm(r.grade, r.car_name), gradeRaw: norm(r.grade), color: cleanColor(r.color), km: r.mileage_km, src: "base", gone: false, sn: r.stock_no, bd: buyDate(r.stock_no), fr: frInv(r.first_reg), pr: r.planned_price, ch: r.chassis_no, full: norm(r.car_name) })),
       ...buy.filter((r) => !haveStock.has(r.control_no)).map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: gradeNorm(r.grade, r.car_name), gradeRaw: norm(r.grade), color: cleanColor(r.color), km: r.mileage_km, src: "buy", gone: false, sn: r.control_no, bd: buyDate(r.control_no), fr: frVeh(r.year, r.first_reg_month), pr: r.planned_price_man ? Math.round(r.planned_price_man * 10000) : null, ch: r.chassis_no, full: norm(r.car_name) })),
     ];
+    const mk = new Map(); // 車種 → メーカー（いちばん多い表記）
+    for (const r of [...inv, ...buy]) { const x = norm(r.maker).replace(/^(.*?)[\s　].*$/, "$1"); if (!x) continue; const k = modelKey(r.car_name), o = mk.get(k) || mk.set(k, new Map()).get(k); o.set(x, (o.get(x) || 0) + 1); }
+    const makerOf = (k) => { const o = mk.get(k); return o ? [...o].sort((a, b) => b[1] - a[1])[0][0] : ""; };
     const byKey = new Map();
     for (const it of items) (byKey.get(it.key) || byKey.set(it.key, []).get(it.key)).push(it);
     let soldMatched = 0;
@@ -486,13 +489,13 @@ export async function handleTurnover(request, env, url) {
     const models = new Map();
     for (const it of items) {
       if (it.gone) continue;
-      const m = models.get(it.key) || models.set(it.key, { name: it.name, n: 0, base: 0, bought: 0, grades: new Map(), items: [] }).get(it.key);
+      const m = models.get(it.key) || models.set(it.key, { name: it.name, maker: makerOf(it.key), n: 0, base: 0, bought: 0, grades: new Map(), items: [] }).get(it.key);
       m.items.push([it.bd, it.sn, it.fr, it.grade, it.color, it.km, it.pr, it.ch, it.src === "buy" ? 1 : 0, it.gradeRaw]);
       m.n++; it.src === "buy" ? m.bought++ : m.base++;
       const g = m.grades.get(it.grade) || m.grades.set(it.grade, { grade: it.grade, n: 0, colors: new Map() }).get(it.grade);
       g.n++; g.colors.set(it.color, (g.colors.get(it.color) || 0) + 1);
     }
-    const out = [...models.values()].map((m) => ({ name: m.name, n: m.n, base: m.base, bought: m.bought, items: m.items.sort((a, b) => String(a[3]).localeCompare(String(b[3]), "ja") || String(a[0]).localeCompare(String(b[0]))),
+    const out = [...models.values()].map((m) => ({ name: m.name, maker: m.maker, n: m.n, base: m.base, bought: m.bought, items: m.items.sort((a, b) => String(a[3]).localeCompare(String(b[3]), "ja") || String(a[0]).localeCompare(String(b[0]))),
       grades: [...m.grades.values()].map((g) => ({ grade: g.grade, n: g.n, colors: [...g.colors].sort((a, b) => b[1] - a[1]) })).sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
     return json({ month: mo, snapshot: useSnap ? snap : null, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
   }

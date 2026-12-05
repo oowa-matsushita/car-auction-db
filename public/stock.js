@@ -14,13 +14,30 @@ async function skLoad() {
   sk.loading = true; $("skInfo").textContent = "読み込み中…";
   try { const res = await fetch("/api/inventory/stock"); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.data = d; }
   catch (e) { $("skInfo").textContent = "❌ 読み込めませんでした（" + e.message + "）"; sk.loading = false; return; }
-  sk.loading = false; skInfo(); $("skQ").focus(); skLoadSold();
+  sk.loading = false; skInfo(); skMakers(); $("skQ").focus(); skLoadSold();
 }
 function skInfo() {
   const d = sk.data; if (!d) return;
   $("skInfo").textContent = `現在庫 ${d.total}台（${Number(d.month.slice(5))}月初 ${d.base}台 − 今月の販売で照合できた ${d.sold_matched}台 ＋ 今月の仕入れ ${d.bought}台）`;
 }
 
+// メーカー → 車種の選択
+const skMkName = (m) => String(m.maker || "").trim() || "（メーカー不明）";
+function skMakers() {
+  const c = new Map(); for (const m of sk.data.models) c.set(skMkName(m), (c.get(skMkName(m)) || 0) + m.n);
+  $("skMk").innerHTML = '<option value="">メーカー</option>' + [...c].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<option value="${h(k)}">${h(k)}（${n}台）</option>`).join("");
+}
+$("skMk").addEventListener("change", () => {
+  const k = $("skMk").value, md = $("skMd");
+  md.innerHTML = '<option value="">車種</option>'; md.disabled = !k;
+  if (!k || !sk.data) return;
+  md.innerHTML += sk.data.models.filter((m) => skMkName(m) === k).sort((a, b) => b.n - a.n).map((m) => `<option value="${h(m.name)}">${h(m.name)}（${m.n}台）</option>`).join("");
+  md.focus();
+});
+$("skMd").addEventListener("change", () => {
+  const m = sk.data && sk.data.models.find((x) => x.name === $("skMd").value); if (!m) return;
+  $("skSug").hidden = true; $("skQ").value = m.name; skShow(m);
+});
 // 入力中の候補：入力した文字を含む車種（先頭一致を先に、台数の多い順）
 function skSuggest() {
   if (!sk.data) { loadStock().then(() => { if (sk.data) skSuggest(); }); return; }
