@@ -60,11 +60,6 @@ function drawSeiseki() {
   // 同じ台数の人は同じ順位・同じメダル（1位が2人なら次は3位）
   const rankOf = (a) => 1 + list.filter((x) => x.n > a.n).length;
   const medal = (a) => { const r = rankOf(a); return r === 1 ? "🥇 " : r === 2 ? "🥈 " : r === 3 ? "🥉 " : ""; };
-  // CSV出力用（いま表示している内容）
-  const upto = use.length === 1 ? use[0] : d.months[0], i0 = Math.max(0, d.months.indexOf(upto)), cms = d.months.slice(i0, i0 + 3).reverse();
-  const perMonth = (st, m) => { const r = d.rows.find((x) => x.month === m && x.staff === st); return r ? sjCnt(r) : 0; };
-  sj.csv = { head: ["順位", "営業", `販売台数（${use.length === 1 ? sjMonthL(use[0]) : sjMonthL(use[use.length - 1]) + "〜" + sjMonthL(use[0])}・${sjChL()}）`, ...cms.map((m) => sjMonthL(m)), ...(landOf ? [`${Number(cm.slice(5))}月の着地予想`] : [])],
-    rows: list.map((a) => [rankOf(a), a.name, a.n, ...cms.map((m) => perMonth(a.staff, m)), ...(landOf ? [landOf(a.staff).land] : [])]), name: `成績_営業ごと_${use.length === 1 ? use[0] : use[use.length - 1] + "_" + use[0]}.csv` };
   body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
     list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(a)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地予想 <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null, use.length === 1 ? use[0] : d.months[0])}</div>`).join("")}</div>`;
 }
@@ -185,11 +180,3 @@ function bindTg() {
   $("anTgIn").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
 }
 
-// 営業ごとの販売台数をCSVで保存（Excelで開いても文字化けしないようBOMつき）
-$("sjCsv").addEventListener("click", () => {
-  const c = sj.csv; if (!c) return alert("まだ読み込み中です");
-  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const txt = "\uFEFF" + [c.head, ...c.rows].map((r) => r.map(q).join(",")).join("\r\n") + "\r\n";
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" })); a.download = c.name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-});
