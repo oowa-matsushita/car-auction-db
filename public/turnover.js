@@ -360,6 +360,13 @@ dropZone($("dropInv"), $("inInv"), importInventory);
 
 // ---------- 回転率と台粗利の推移グラフ ----------
 let tvHistory = null;
+// 現在庫（車種名 → 台数）：ポップアップの「現在庫」用。在庫タブと同じ集計
+let tvStock = null, tvStockP = null;
+function tvLoadStock() {
+  if (!tvStockP) tvStockP = fetch("/api/inventory/stock").then((r) => r.json()).then((d) => { tvStock = new Map((d.models || []).map((x) => [x.name, x.n])); tvStockAsOf = d.snapshot ? d.snapshot.date : ""; }).catch(() => { tvStockP = null; });
+  return tvStockP;
+}
+let tvStockAsOf = "";
 let tvHistSeq = 0;
 async function loadHistory() {
   const seq = ++tvHistSeq;
@@ -619,7 +626,8 @@ function ledgerPopHtml(car) {
     <div style="font-size:13px;margin:4px 0 2px">回転率 <b style="color:#0b6f78">${last ? pct(last.rate) : "—"}</b>
       ${fc != null ? `<span class="tv-fc" style="margin-left:4px">着地予想 ${pct(fc)}</span>` : ""}
       　台粗利 <b style="color:#c25a00">${last ? man1(last.gross_avg) : "—"}</b>
-      <div class="tv-note">${wxCfg.hover === "avg3" ? "3か月の" : ""}月初在庫 ${last?.opening ?? 0}台・販売 ${last?.sold ?? 0}台</div></div>
+      <div class="tv-note">${wxCfg.hover === "avg3" ? "3か月の" : ""}月初在庫 ${last?.opening ?? 0}台・販売 ${last?.sold ?? 0}台</div>
+      <div class="tv-note">${(() => { const cur = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), op = m.points[cur]?.opening; tvLoadStock(); const n = tvStock ? (tvStock.get(m.name) ?? 0) : null; return `当月月初在庫 <b>${op == null ? "—" : op + "台"}</b>・現在庫 <b>${n == null ? "読み込み中…" : n + "台"}</b>${tvStockAsOf && n != null ? `（${tvStockAsOf.slice(5).replace("-", "/")}時点）` : ""}`; })()}</div></div>
     ${dualChartSvg(pts, 380, 210)}`;
 }
 function placePop(pop, x, y) {
@@ -649,3 +657,4 @@ $("rows").addEventListener("mousemove", (e) => {
 });
 $("rows").addEventListener("mouseleave", () => { clearTimeout(ledgerHoverTimer); ledgerHoverKey = null; $("tvPop").style.display = "none"; });
 addEventListener("scroll", () => { $("tvPop").style.display = "none"; }, true);
+setTimeout(tvLoadStock, 3000);
