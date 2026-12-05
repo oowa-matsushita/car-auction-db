@@ -82,15 +82,49 @@ function skShowGrid(m) {
     <div class="sk-card sk-pwrap"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div><div class="sk-scroll">${list}</div></div>`;
 }
 
+
+// ---- 年式×グレード（在庫のみ） ----
+const skYr = (t) => { const x = /^([RHS])(\d{2})/.exec(t || ""); return x ? `${x[1]}${Number(x[2])}` : "不明"; };
+function skShowYear(m) {
+  sk.sel = m;
+  const era = (y) => y === "不明" ? 0 : ({ R: 2018, H: 1988, S: 1925 }[y[0]] + Number(y.slice(1)));
+  const yrs = [...new Set(m.items.map((r) => skYr(r[2])))].sort((a, b) => era(b) - era(a));
+  const gs = new Map();
+  for (const r of m.items) { const g = r[3] || "（不明）", y = skYr(r[2]); if (!gs.has(g)) gs.set(g, {}); gs.get(g)[y] = (gs.get(g)[y] || 0) + 1; }
+  const rows = [...gs.entries()].map(([g, o]) => [g, o, Object.values(o).reduce((a, b) => a + b, 0)]).sort((a, b) => b[2] - a[2]);
+  const ytot = (y) => rows.reduce((a, r) => a + (r[1][y] || 0), 0);
+  const cell = (n, b) => `<td class="${n ? "has" : "nil"}"${b ? ' style="font-weight:700"' : ""}>${n || ""}</td>`;
+  $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">年式（初年度登録）× グレード　在庫台数（売れた台数は年式別のデータがないため在庫のみ）</div>
+    <div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${yrs.map((y) => `<th>${y === "不明" ? y : y + "年"}</th>`).join("")}</tr></thead><tbody>${
+    rows.map((r) => `<tr><td>${h(r[0])}</td>${cell(r[2], 1)}${yrs.map((y) => cell(r[1][y] || 0)).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td><td><b>${m.items.length}</b></td>${yrs.map((y) => `<td><b>${ytot(y)}</b></td>`).join("")}</tr></tfoot></table></div></div>`;
+}
+// ---- グレードの回転率 ----
+function skShowTurn(m) {
+  sk.sel = m;
+  const sd = sk.sold[$("skPeriod").value], sm = sd && sd.models[m.name] || { n: 0, colors: {}, grades: {} };
+  const per = $("skPeriod").selectedOptions[0].textContent, pv = Number($("skPeriod").value);
+  const months = pv === 0 ? Math.max(1, new Date(Date.now() + 9 * 3600e3).getUTCDate()) / 30 : pv;
+  const gm = new Map(m.grades.map((g) => [g.grade, g.n]));
+  for (const k of Object.keys(sm.grades)) if (!gm.has(k)) gm.set(k, 0);
+  const rows = [...gm.entries()].map(([g, st]) => { const so = sm.grades[g]?.n || 0, mo = so / months; return { g, st, so, mo, mm: mo > 0 ? st / mo : null, rt: st + so ? so / (st + so) : 0 }; })
+    .sort((a, b) => (b.so - a.so) || (b.st - a.st));
+  const body = !sd ? "売れた台数を読み込み中…" : sd.err ? "❌ 売上を読み込めませんでした（" + h(sd.err) + "）" : "";
+  const mmTxt = (r) => r.mm == null ? (r.st ? "売れず" : "") : r.mm.toFixed(1) + "か月";
+  const mmCls = (r) => r.mm == null ? (r.st ? "color:#c0392b;font-weight:700" : "") : r.mm > 3 ? "color:#c0392b;font-weight:700" : r.mm <= 1.5 ? "color:#1a7f37;font-weight:700" : "";
+  $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">グレードごとの回転率（売れた台数の期間：${h(per)}）${body}<br><span style="font-weight:400;color:#667">在庫月数＝いまの在庫 ÷ 月あたり売れ台数（小さいほど回転が早い）／ 回転率＝売れ ÷（売れ＋在庫）</span></div>
+    <div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>在庫</th><th>売れ</th><th>月あたり</th><th>在庫月数</th><th>回転率</th></tr></thead><tbody>${
+    rows.map((r) => `<tr><td>${h(r.g)}</td><td class="${r.st ? "has" : "nil"}">${r.st || ""}</td><td class="${r.so ? "has" : "nil"}">${r.so || ""}</td><td>${r.mo ? r.mo.toFixed(1) : ""}</td><td style="${mmCls(r)}">${mmTxt(r)}</td><td>${r.st + r.so ? Math.round(r.rt * 100) + "%" : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
 // ---- 表示の切り替え：色×グレード ／ 価格変更と反響 ----
 sk.view = "grid"; sk.ph = {};
 // 初年度「R08-07」→「R8.07」（令和8年7月）
 const skFr = (t) => { const x = /^([RHS])(\d{2})-(\d{2})/.exec(t || ""); return x ? `${x[1]}${Number(x[2])}.${x[3]}` : h(t || ""); };
+const skBtns = () => { for (const [b, v] of [["skBtnGrid", "grid"], ["skBtnPrice", "price"], ["skBtnYear", "year"], ["skBtnTurn", "turn"]]) $(b).classList.toggle("on", sk.view === v); };
 function skShow(m) {
   if (!sk.sel || sk.sel.name !== m.name) { sk.car = null; $("skPricePanel").innerHTML = ""; $("skSimilar").innerHTML = ""; }
   sk.sel = m;
-  $("skBtnGrid").classList.toggle("on", sk.view === "grid"); $("skBtnPrice").classList.toggle("on", sk.view === "price");
-  if (sk.view === "price") skShowPrice(m); else { skShowGrid(m); $("skSimilar").innerHTML = ""; }
+  skBtns();
+  if (sk.view === "price") skShowPrice(m); else { if (sk.view === "year") skShowYear(m); else if (sk.view === "turn") skShowTurn(m); else skShowGrid(m); $("skSimilar").innerHTML = ""; }
   skChart(m);
 }
 // 車種を入れたら、回転率と台粗利のグラフを出す（仕入れ台帳のマウスオーバーと同じもの）
@@ -130,7 +164,7 @@ async function skChart(m) {
   box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">${h(mm.name)}の回転率と台粗利の推移（仕入れ台帳のマウスオーバーと同じグラフ）</div><div class="sk-chart-row"><div class="sk-chart-g">${dualChartSvg(pts, 400, 170)}</div>${wx}<div class="sk-ps" id="skPs">掲載数と落品数を集計中…</div></div></div>`;
   skPrefStats(m);
 }
-function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else { $("skBtnGrid").classList.toggle("on", v === "grid"); $("skBtnPrice").classList.toggle("on", v === "price"); } }
+function skSetView(v) { sk.view = v; if (sk.sel) skShow(sk.sel); else skBtns(); }
 $("skBody").addEventListener("click", (e) => { const t = e.target.closest("th[data-sk]"); if (!t || !sk.sel) return; const so = sk.sort || (sk.sort = { k: "since", dir: -1 }); if (so.k === t.dataset.sk) so.dir = -so.dir; else { so.k = t.dataset.sk; so.dir = ["sn", "grade", "color"].includes(so.k) ? 1 : -1; } skShowPrice(sk.sel); });
 
 // ---- 個車を押すと、下に「価格変更」の入力が出る（いまは見た目だけのダミー） ----
@@ -199,6 +233,8 @@ const med = (a) => { if (!a.length) return "―"; const b = [...a].sort((x, y) =
 $("skBody").addEventListener("click", (e) => { if (e.target.closest("th")) return; const tr = e.target.closest("tr[data-sn]"); if (tr) skPickCar(tr.dataset.sn); });
 $("skBtnGrid").addEventListener("click", () => skSetView("grid"));
 $("skBtnPrice").addEventListener("click", () => skSetView("price"));
+$("skBtnYear").addEventListener("click", () => skSetView("year"));
+$("skBtnTurn").addEventListener("click", () => skSetView("turn"));
 async function skShowPrice(m) {
   const name = m.name;
   if (!sk.ph[name]) {
