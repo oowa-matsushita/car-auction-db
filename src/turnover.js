@@ -13,7 +13,7 @@ const GRADE_NOISE = [
   /\b\d+\s*(?:ニン|人乗?)\b/, /\d+(?:ニン|人乗?)/, /Aステ(?:付|レス)/, /\b\d?[A-Z]?-\d{1,2}\b(?=\s|$)/, /\b[A-Z]{1,3}\s[A-Z]-\d{1,2}\b/, /\b高\d+\b/, /静西\d+/, /\b\d{1,2}[A-Z]\b$/, /\b2WD\b/, /急速充電なし|エコアイドルレス|チェックランプ確認|警告灯点灯|セーフティプラス|セーフティA|リヤエアコン|防水シート|ナビ取付PKG|後席PKG|空気圧警報システムレス|センターコンソールB|レーシングブラック/,
   // 補記（保証・Wあり・売らないで・交換歴など）：グレードではない
   /\d+年保証/, /保証書?\s*(?:なし|無し|あり|有り)/, /W\s*(?:アリ|あり|有り?)/, /(?:メーター)?交換歴?(?:アリ|あり)?・?/, /修復歴(?:アリ|あり|なし)?/, /荷台穴アリ/,
-  /社外\s*(?:AW|ホイール|ホイル|マフラー(?:&サス)?|サス)/, /喫煙車/, /ウラナイデ!?/, /ウッテイイ.*$/, /売れたら\S*/, /県内販売可/,
+  /社外\S*/, /喫煙車/, /高\d+/, /傷\S*/, /キズ\S*/, /デカール\S*/, /雹害\S*/, /ヒョウ害\S*/, /ヒョウガイ\S*/, /構造変更\S*/, /ウラナイデ!?/, /ウッテイイ.*$/, /売れたら\S*/, /県内販売可/,
 ];
 function gradeCore(g) {
   let t = String(g);
@@ -231,7 +231,7 @@ export function modelName(name, oem = false) {
     .replace(/\s+/g, " ").trim();
   for (let p = true; p;) { const t = s.replace(/\s*[(（][^()（）]*[)）]\s*$/, "").trim(); p = t !== s && t.length > 0; s = t; } // 後ろの（新型）などを外す
   s = s.replace(/\s+[2-6](?:D|W|V|T|HB|BD)$/i, "").trim(); // 後ろのドア形状（5W・5D・4Wなど）は車種名ではない
-  if (/^N-?VAN\s*e\s*:?$/i.test(s)) return "N-VAN e:"; // N-VAN と N-VAN e: は別の車種
+  { const ev = /^N[-\s]?(VAN|ONE)\s*e\s*:?$/i.exec(s); if (ev) return `N-${ev[1].toUpperCase()} e:`; } // N-VAN と N-VAN e:、N-ONE と N-ONE e: は別の車種
   const series = MODEL_SERIES.find((x) => x.re.test(s));
   if (series) return series.name;
   for (let changed = true; changed;) {
@@ -411,7 +411,7 @@ export async function handleTurnover(request, env, url) {
       t = t.replace(/\s+/g, " ").trim();
       const c = norm(car); if (c && t.toUpperCase().startsWith(c.toUpperCase())) t = t.slice(c.length).trim();
       const nm = modelName(c); if (nm && t.toUpperCase().startsWith(nm.toUpperCase())) t = t.slice(nm.length).trim();
-      if (nm === "N-VAN e:") t = t.replace(/^e\s*[:：]\s*/i, "");
+      if (nm === "N-VAN e:" || nm === "N-ONE e:") t = t.replace(/^e\s*[:：]\s*/i, "");
       return gradeCore(t.replace(/^[:：\-\s]+/, "")) || "（グレード不明）";
     };
     const { results } = await db.prepare("SELECT car_name, grade, color, contract_date, mileage, chassis_no, stock_no FROM sales_items WHERE contract_date >= ? AND COALESCE(channel,'') != 'exclude'").bind(from).all();
@@ -429,7 +429,7 @@ export async function handleTurnover(request, env, url) {
       if (!y && r.mileage != null) { let bd = 301; for (const e of pool.get(modelKey(r.car_name)) || []) { if (e.km == null) continue; const d = Math.abs(e.km - r.mileage); if (d < bd) { bd = d; y = e.y; } } }
       return y || "不明";
     };
-    for (const r of results) if (modelKey(r.car_name) === "NVAN" && /^\s*e\s*[:：]/i.test(norm(r.grade))) r.car_name = "N-VAN e:";
+    for (const r of results) { const k = modelKey(r.car_name); if ((k === "NVAN" || k === "NONE") && /^\s*e\s*[:：]/i.test(norm(r.grade))) r.car_name = k === "NVAN" ? "N-VAN e:" : "N-ONE e:"; }
     const models = {};
     let withColor = 0;
     for (const r of results) {
@@ -466,7 +466,7 @@ export async function handleTurnover(request, env, url) {
       t = t.replace(/\b\d(?:\.\d)?\s*点/g, " ").replace(/中\d+/g, " ").replace(/\b\d{5,}\b/g, " ").replace(/\S*店/g, (x) => (/^(コンフォートP?|ファッション)/.test(x) ? x : " "));
       t = t.replace(/\s+/g, " ").trim();
       const c = norm(car); if (c && t.toUpperCase().startsWith(c.toUpperCase())) t = t.slice(c.length).trim();
-      for (const nm of [modelName(c)]) { if (nm && t.toUpperCase().startsWith(nm.toUpperCase())) t = t.slice(nm.length).trim(); if (nm === "N-VAN e:") t = t.replace(/^e\s*[:：]\s*/i, ""); }
+      for (const nm of [modelName(c)]) { if (nm && t.toUpperCase().startsWith(nm.toUpperCase())) t = t.slice(nm.length).trim(); if (nm === "N-VAN e:" || nm === "N-ONE e:") t = t.replace(/^e\s*[:：]\s*/i, ""); }
       return gradeCore(t.replace(/^[:：\-\s]+/, "")) || "（グレード不明）";
     };
     // 「令和08年03月」→「R08-03」、西暦＋月 →「R07-05」
@@ -475,7 +475,7 @@ export async function handleTurnover(request, env, url) {
     // 在庫番号 Z26-0805-04 →「R08-08-05」（仕入日）
     const buyDate = (no) => { const m = /^Z(\d{2})-(\d{2})(\d{2})-/.exec(no || ""); return m ? `R${String(2000 + Number(m[1]) - 2018).padStart(2, "0")}-${m[2]}-${m[3]}` : ""; };
     // 車名が「N-VAN」でも、グレードが「e:」で始まるものは N-VAN e: として扱う
-    for (const r of [...inv, ...buy]) if (modelKey(r.car_name) === "NVAN" && /^\s*e\s*[:：]/i.test(norm(r.grade))) r.car_name = "N-VAN e:";
+    for (const r of [...inv, ...buy]) { const k = modelKey(r.car_name); if ((k === "NVAN" || k === "NONE") && /^\s*e\s*[:：]/i.test(norm(r.grade))) r.car_name = k === "NVAN" ? "N-VAN e:" : "N-ONE e:"; }
     const haveStock = new Set(inv.map((r) => r.stock_no)); // 月初在庫にすでに入っている仕入れは、二重に数えない
     const items = [
       ...inv.map((r) => ({ key: modelKey(r.car_name), name: modelName(norm(r.car_name)), grade: gradeNorm(r.grade, r.car_name), gradeRaw: norm(r.grade), color: cleanColor(r.color), km: r.mileage_km, src: "base", gone: false, sn: r.stock_no, bd: buyDate(r.stock_no), fr: frInv(r.first_reg), pr: r.planned_price, ch: r.chassis_no, full: norm(r.car_name) })),
