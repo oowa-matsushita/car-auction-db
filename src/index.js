@@ -1,3 +1,4 @@
+import { handleShared } from "./perfsync.js";
 import { withTrackerTab } from "./trackerTab.js";
 import { handleRegister, withRegisterTab } from "./register.js";
 import { splitPages, extractPageJpeg, extractOnePage } from "./pdf.js";
@@ -375,6 +376,7 @@ async function bumpDataVer(db) {
 async function cachedFetch(request, env, ctx) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   if (!path.startsWith("/api/")) return handleRequest(request, env, ctx);
+  if (path === "/api/shared/performance") return handleShared(request, env, url); // 他システム向け（APIキーで守る）
   const denied = await checkAuth(request, env, url);
   if (denied) return denied;
   const cacheable = method === "GET" && CACHE_PATHS.some((re) => re.test(path));

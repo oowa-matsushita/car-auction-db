@@ -26,3 +26,19 @@ export async function syncPerformance(env) {
   for (let i = 0; i < stmts.length; i += 100) await db.batch(stmts.slice(i, i + 100));
   return { ok: true, rows: rows.length, months: new Set(rows.map((r) => r.month)).size };
 }
+
+// 他のシステム（Vercel など）向けの読み取り専用API。APIキー（x-api-key または Authorization: Bearer）が合う人だけに返す。営業ごとの月別台数だけを出す
+export async function handleShared(request, env, url) {
+  const hdr = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+  const send = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: hdr });
+  if (request.method !== "GET") return send({ error: "GET だけ使えます" }, 405);
+  const key = env.SHARED_API_KEY || "";
+  const got = request.headers.get("x-api-key") || (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  let diff = key.length ^ got.length;
+  for (let i = 0; i < Math.min(key.length, got.length); i++) diff |= key.charCodeAt(i) ^ got.charCodeAt(i);
+  if (!key || diff !== 0) return send({ error: "APIキーが正しくありません" }, 401);
+  if (!env.PERF_DB) return send({ error: "データベースが接続されていません" }, 500);
+  const re = /^\d{4}-\d{2}$/, from = re.test(url.searchParams.get("from") || "") ? url.searchParams.get("from") : "0000-00", to = re.test(url.searchParams.get("to") || "") ? url.searchParams.get("to") : "9999-99";
+  const { results } = await env.PERF_DB.prepare("SELECT month, staff, name, retail, wholesale, total, updated_at FROM perf_monthly WHERE month >= ? AND month <= ? ORDER BY month DESC, total DESC").bind(from, to).all();
+  return send({ updated_at: results.length ? results[0].updated_at : null, count: results.length, rows: results.map(({ updated_at, ...r }) => r) });
+}
