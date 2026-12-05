@@ -1,4 +1,5 @@
 import { json, parseDelimited } from "./util.js";
+import { syncPerformance } from "./perfsync.js";
 
 // ---- 回転率（月初在庫 と 販売台数） ---------------------------------------------
 // 回転率 = その月の販売台数 ÷ 月初在庫
@@ -525,7 +526,9 @@ export async function handleTurnover(request, env, url) {
       const linked = recs.filter((r) => r.stock_no || r.chassis_no).length;
       const chCount = { retail: 0, wholesale: 0, exclude: 0 };
       for (const r of recs) { const c = salesChannel(r); if (c) chCount[c]++; }
-      return json({ ok: true, kind: "sales", linked, channels: recs.some((r) => r.customer) ? chCount : null, months: Object.fromEntries(Object.entries(byMonth).map(([k, v]) => [k, v.length])), count: recs.length });
+      let perf = null;
+      try { perf = await syncPerformance(env); } catch (e) { perf = { ok: false, error: String(e && e.message || e) }; } // 失敗しても取り込みは成功にする
+      return json({ ok: true, perf, kind: "sales", linked, channels: recs.some((r) => r.customer) ? chCount : null, months: Object.fromEntries(Object.entries(byMonth).map(([k, v]) => [k, v.length])), count: recs.length });
     }
 
     if (!MONTH_RE.test(month)) return json({ error: "何月の在庫か分かりません。ファイル名に年月（例: 202610）を入れるか、「月」を選んでください" }, 400);

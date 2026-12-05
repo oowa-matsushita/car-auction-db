@@ -1,4 +1,5 @@
 import { json } from "./util.js";
+import { syncPerformance } from "./perfsync.js";
 import { channelSql, grossOf, netPrice, loadExpense, groupModels, isOffDay, daysOfMonth, modelKey, modelName } from "./turnover.js";
 
 // ---- 分析（ベータ）：売れている車・売れている日・天気との関係 ---------------------------------
@@ -123,6 +124,9 @@ export async function handleAnalysis(request, env, url) {
       return json({ items: list, through: last });
     }
   }
+
+  // 営業ごとの月別台数を別のD1（sales-performance）へ保存し直す（過去分をまとめて入れたいときにも使う）
+  if (path === "/api/performance/sync" && method === "POST") return json(await syncPerformance(env));
 
   // 成績：担当者ごとの販売台数（月ごと）。小売・業販の別、平均台粗利、売上高つき
   if ((path === "/api/performance" || path === "/api/performance/cars") && method === "GET") {

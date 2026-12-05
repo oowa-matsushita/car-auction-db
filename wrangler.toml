@@ -25,6 +25,12 @@ binding = "DB"
 database_name = "car-auction-db"
 database_id = "019ec975-0d2e-4ac5-a707-73ff6b1e23d9"
 
+# 営業ごとの月別販売台数を貯める別のD1（他のシステムと共有する用）
+[[d1_databases]]
+binding = "PERF_DB"
+database_name = "sales-performance"
+database_id = "6c328323-13e5-4c50-8fbb-450b8cdb6247"
+
 [[r2_buckets]]
 binding = "PDFS"
 bucket_name = "car-auction-pdfs"
