@@ -8,7 +8,7 @@ import { syncPerformance } from "./perfsync.js";
 // 後から足した列（すでにある場合のエラーは無視される）
 // グレードの「装備・状態・社内メモ」を外して本体のグレードにまとめる（例：X 純正ナビ／X 社外ナビ → X）。4WD・ダムド等の仕様は残す。
 const GRADE_NOISE = [
-  /【.*$/, /[(（]\S*$/, /(?<=\s)\d{1,2}\.\d(?=\s|$)/, /\bALH\b/, /\d+か月間名変不可/, /装備/, /スペアタイヤ/, /\b\d+\/\d+\s*入庫予定/, /入庫予定/, /転売ヤーOK/, /条件なし/, /修理サービス/, /仕様変更前/, /県内限定販売/, /登録遅れ/, /補記欄\S*/, /輸出歴あり/, /半年間展示/, /\d年リース/, /ウッチャダメ/, /届いたら\S*/, /→\s*相当/, /未使用車/, /レンタ/,
+  /\d+年リース/, /\d{1,2}月(?:以降|まで|登録|入庫)?/, /名変可/, /名義(?:差替|差し替え|変更)\s*(?:OK|ＯＫ|可)?/, /名変\s*(?:OK|ＯＫ|可)/, /【.*$/, /[(（]\S*$/, /(?<=\s)\d{1,2}\.\d(?=\s|$)/, /\bALH\b/, /\d+か月間名変不可/, /装備/, /スペアタイヤ/, /\b\d+\/\d+\s*入庫予定/, /入庫予定/, /転売ヤーOK/, /条件なし/, /修理サービス/, /仕様変更前/, /県内限定販売/, /登録遅れ/, /補記欄\S*/, /輸出歴あり/, /半年間展示/, /\d年リース/, /ウッチャダメ/, /届いたら\S*/, /→\s*相当/, /未使用車/, /レンタ/,
   /(?:純正|社外)?\s*\d*(?:\.\d+)?(?:インチ|型)?\s*(?:コネクト|ギャザズ|グーグル|ダイヤトーン|アルパイン)?\s*(?:全方位)?(?:ナビ|ナヒ)(?:取付PKG)?/, /(?:純正|社外)?\s*Dオーディオ/, /オーディオ(?:レス)?/, /全方位(?:カメラ)?/, /Bカメラ(?:付)?/, /マルチビュー/, /ドラレコ/, /\bETC\b/, /バイザー(?:付)?/, /アラビュー/, /サンルーフ/, /パノラマ(?:UGP|UPG|ルーフ)?/, /UGP(?:なし)?|UPG/, /ハーマンカードン\w*/, /寒冷地/, /スマートキー/, /ホットプラス|ルキシオン/,
   /\b\d+\s*(?:ニン|人乗?)\b/, /\d+(?:ニン|人乗?)/, /Aステ(?:付|レス)/, /\b\d?[A-Z]?-\d{1,2}\b(?=\s|$)/, /\b[A-Z]{1,3}\s[A-Z]-\d{1,2}\b/, /\b高\d+\b/, /静西\d+/, /\b\d{1,2}[A-Z]\b$/, /\b2WD\b/, /急速充電なし|エコアイドルレス|チェックランプ確認|警告灯点灯|セーフティプラス|セーフティA|リヤエアコン|防水シート|ナビ取付PKG|後席PKG|空気圧警報システムレス|センターコンソールB|レーシングブラック/,
 ];
@@ -399,7 +399,7 @@ export async function handleTurnover(request, env, url) {
   if (path === "/api/inventory/sold" && method === "GET") {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from") || "") ? url.searchParams.get("from") : "2000-01-01";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
-    const cleanColor = (c) => norm(c).replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").trim() || "（色不明）";
+    const cleanColor = (c) => norm(c).replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^([白黒赤青銀灰紺緑茶])\d+$/, "$1").trim() || "（色不明）";
     const gradeNorm = (g, car) => {
       let t = norm(g).split(/[■▼●★☆※◆◇□△▲]/)[0];
       for (let p = true; p;) { const u = t.replace(/\s*[(（][^()（）]*[)）]/g, " "); p = u !== t; t = u; }
@@ -429,7 +429,7 @@ export async function handleTurnover(request, env, url) {
   if (path === "/api/inventory/stock" && method === "GET") {
     const mo = (await db.prepare("SELECT month FROM inv_months WHERE item_count > 0 ORDER BY month DESC LIMIT 1").first())?.month;
     if (!mo) return json({ error: "月初在庫がまだ取り込まれていません" }, 404);
-    const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").trim() || "（色不明）";
+    const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^\s*([白黒赤青銀灰紺緑茶])\d+\s*$/, "$1").trim() || "（色不明）";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
     const { results: inv } = await db.prepare("SELECT car_name, grade, color, mileage_km, stock_no, first_reg, planned_price, chassis_no FROM inv_items WHERE month = ?").bind(mo).all();
     const { results: buy } = await db.prepare(`SELECT car_name, grade, color, mileage_km, control_no, year, first_reg_month, planned_price_man, chassis_no FROM vehicles WHERE auction_date >= ? AND COALESCE(bid_price_man,0) > 0 AND COALESCE(result,'') IN ('落札','成約','商談落札','') AND COALESCE(needs_review,0) >= 0`).bind(mo + "-01").all();
