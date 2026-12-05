@@ -647,7 +647,7 @@ $("rows").addEventListener("mousemove", (e) => {
   clearTimeout(ledgerHoverTimer);
   const x = e.clientX, y = e.clientY, idx = tr.dataset.i;
   ledgerHoverTimer = setTimeout(async () => {
-    await ensureTvData();
+    await ensureTvData(); await tvLoadStock();
     if (!tr.matches(":hover")) return;
     ledgerHoverKey = idx;
     pop.innerHTML = ledgerPopHtml(car);
