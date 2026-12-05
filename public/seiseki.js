@@ -22,11 +22,16 @@ async function loadSeiseki() {
 }
 
 // 担当者を押したとき：直近3か月の月ごとの販売台数（小売のみ）を棒グラフで出す
-function sjChart(st) {
+function sjChart(st, land) {
   const d = sj.data, ms = d.months.slice(0, 3).reverse();
   const vals = ms.map((m) => { const r = d.rows.find((x) => x.month === m && x.staff === st); return r ? r.retail : 0; });
-  const mx = Math.max(...vals, 1), W = 360, H = 130, bw = 70, gap = (W - bw * ms.length) / (ms.length + 1);
-  const bars = vals.map((v, i) => { const x = gap + i * (bw + gap), hh = (v / mx) * (H - 52); return `<rect x="${x}" y="${H - 28 - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="4" fill="#10b8c4"/><text x="${x + bw / 2}" y="${H - 32 - hh}" text-anchor="middle" font-size="15" font-weight="800" fill="#13234a">${v}台</text><text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#334">${Number(ms[i].slice(5))}月${i === ms.length - 1 && ms[i] === d.months[0] ? "（途中）" : ""}</text>`; }).join("");
+  const mx = Math.max(...vals, land || 0, 1), W = 360, H = 150, bw = 70, gap = (W - bw * ms.length) / (ms.length + 1);
+  const bars = vals.map((v, i) => {
+    const x = gap + i * (bw + gap), hh = (v / mx) * (H - 52), cur = i === ms.length - 1 && ms[i] === d.months[0], lh = cur && land != null ? (land / mx) * (H - 52) : 0;
+    const dash = lh > hh ? `<rect x="${x}" y="${H - 28 - lh}" width="${bw}" height="${lh}" rx="4" fill="#fff3e0" fill-opacity=".6" stroke="#f2994a" stroke-width="2" stroke-dasharray="5 4"/><text x="${x + bw / 2}" y="${H - 32 - lh}" text-anchor="middle" font-size="13" font-weight="800" fill="#c25a00">着地${land}台</text>` : "";
+    const vy = lh > hh ? H - 32 - hh : H - 32 - hh;
+    return `${dash}<rect x="${x}" y="${H - 28 - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="4" fill="#10b8c4"/><text x="${x + bw / 2}" y="${vy}" text-anchor="middle" font-size="15" font-weight="800" fill="#13234a">${v}台</text><text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#334">${Number(ms[i].slice(5))}月${cur ? "（途中）" : ""}</text>`;
+  }).join("");
   return `<div style="margin:2px 0 8px"><b style="font-size:12px;color:#13234a">直近3か月の販売台数（小売）</b><svg width="100%" viewBox="0 0 ${W} ${H}" style="max-width:${W}px;display:block">${bars}</svg></div>`;
 }
 
@@ -50,7 +55,7 @@ function drawSeiseki() {
   }
   const medal = (i) => (i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : "");
   body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
-    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地見込み <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff)}</div>`).join("")}</div>`;
+    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地見込み <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null)}</div>`).join("")}</div>`;
 }
 $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); });
 // ---------- 小売目標と過去の実績（分析タブから移動） ----------
