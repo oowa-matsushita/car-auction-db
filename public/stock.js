@@ -150,7 +150,7 @@ function skPickCar(sn) {
 }
 
 // ---- 地域の似た車両（カーセンサー掲載）を価格順に並べる ----
-sk.sim = { pref: "shizuoka", ydiff: 1, kmw: "auto", gradeOnly: false, color: "" };
+sk.sim = { pref: "shizuoka", ydiff: 1, kmw: "auto", gradeOnly: false, norepair: true, color: "" };
 // 色の系統（カーセンサーの色名も、この車の色名も、同じ系統にまとめる）
 const SK_COLORS = [["白", ["白", "ホワイト", "パール"]], ["黒", ["黒", "ブラック"]], ["グレー・シルバー", ["灰", "グレー", "ガンメタ", "銀", "シルバー", "チタン"]], ["赤", ["赤", "レッド", "ワイン", "ボルドー", "マルーン"]], ["青", ["青", "ブルー", "紺", "ネイビー", "水色", "ターコイズ"]], ["緑", ["緑", "グリーン", "カーキ"]], ["黄", ["黄", "イエロー"]], ["茶・ベージュ", ["茶", "ブラウン", "ベージュ", "ゴールド", "金", "アイボリー", "クリーム", "ブロンズ"]], ["オレンジ", ["橙", "オレンジ"]], ["紫・ピンク", ["紫", "パープル", "ムラサキ", "ピンク"]]];
 const skColorGroup = (c) => { const t = String(c || "").normalize("NFKC").toUpperCase().replace(/ツートン|ツートーン|2トーン/g, ""); for (const [g, ks] of SK_COLORS) if (ks.some((k) => t.includes(k.toUpperCase()))) return g; return t ? "その他" : "不明"; };
@@ -162,16 +162,17 @@ function skSimilar(r) {
   const S = sk.sim, token = (sk.simTok = (sk.simTok || 0) + 1);
   const kmRange = S.kmw === "all" ? [null, null] : km <= 1000 ? [0, 3000] : S.kmw === "tight" ? [Math.round(km * 0.7), Math.round(km * 1.3)] : [Math.round(km * 0.5), Math.round(km * 1.5)];
   const qs = new URLSearchParams({ model: m.name, grade: r[3] && !r[3].startsWith("（") ? r[3] : "", pref: S.pref });
+  if (S.norepair) qs.set("norepair", "1");
   if (S.ydiff === "gen") { qs.set("gen", "1"); const mm = /^R(\d{2})-(\d{2})/.exec(r[2] || ""); if (mm) qs.set("ym", String((2018 + Number(mm[1])) * 100 + Number(mm[2]))); } else qs.set("ydiff", S.ydiff);
   if (year) qs.set("year", year);
   if (kmRange[0] != null) { qs.set("km_from", kmRange[0]); qs.set("km_to", kmRange[1]); }
   const ctl = `<div class="sk-sim-ctl"><label>地域<select data-s="pref"><option value="">東海4県すべて</option><option value="aichi">愛知</option><option value="shizuoka">静岡</option><option value="kanagawa">神奈川</option><option value="gifu">岐阜</option></select></label>
     <label>年式<select data-s="ydiff"><option value="gen">同じ世代（モデルチェンジ内）</option><option value="0">同じ年式</option><option value="1">±1年</option><option value="2">±2年</option><option value="3">±3年</option></select></label>
     <label>走行距離<select data-s="kmw"><option value="tight">近い（±30%）</option><option value="auto">やや近い（±50%）</option><option value="all">問わない</option></select></label>
-    <span id="skSimColorWrap"></span><label class="sk-ck"><input type="checkbox" data-s="gradeOnly">同じグレード（ほぼ同じを含む）だけ</label></div>`;
+    <span id="skSimColorWrap"></span><label class="sk-ck"><input type="checkbox" data-s="norepair">修復歴なし</label><label class="sk-ck"><input type="checkbox" data-s="gradeOnly">同じグレード（ほぼ同じを含む）だけ</label></div>`;
   box.innerHTML = `<div class="sk-card sk-pwrap"><div class="sk-sub">地域の似た車両（カーセンサー掲載・価格の安い順）　<span style="font-weight:400;color:#667">${h(m.name)} ${h(r[3])}・${year ? year + "年式" : ""}・${km.toLocaleString()}km</span></div>${ctl}<div id="skSimBody" class="sk-sim-body">読み込み中…</div></div>`;
   box.querySelectorAll("select[data-s]").forEach((el) => { el.value = String(S[el.dataset.s]); el.onchange = () => { S[el.dataset.s] = el.value; skSimilar(r); }; });
-  box.querySelectorAll("input[data-s]").forEach((el) => { el.checked = S.gradeOnly; el.onchange = () => { S.gradeOnly = el.checked; skSimilar(r); }; });
+  box.querySelectorAll("input[data-s]").forEach((el) => { const k = el.dataset.s; el.checked = !!S[k]; el.onchange = () => { S[k] = el.checked; skSimilar(r); }; });
   const myGroup = skColorGroup(r[4]);
   const draw = (d) => {
     const body = $("skSimBody"); if (!body) return;
@@ -186,7 +187,7 @@ function skSimilar(r) {
     if (myMan != null) list.push({ mine: true, price: myMan, year, km, title: `${m.name} ${r[3]}`, shop: "この車", color: r[4] });
     list.sort((a, b) => a.price - b.price || (a.mine ? -1 : 1));
     const pos = list.findIndex((x) => x.mine) + 1, n = list.length;
-    const head = myMan != null ? `<div class="sk-rank">この車 <b>${yen2(mine)}円</b> ＝ ${n}台中 <b>${pos}位</b>（安い方から）。同条件の中央値 <b>${med(rows.map((x) => x.price))}万円</b></div>` : "";
+    const head = myMan != null ? `<div class="sk-rank">この車 <b>${yen2(mine)}円</b> ＝ ${n}台中 <b>${pos}位</b>（安い方から）。同条件の中央値 <b>${med(rows.map((x) => x.price))}万円</b>${S.norepair && rows.some((x) => !x.rp) ? `<span class="tv-dim">　（修復歴の確認がまだの ${rows.filter((x) => !x.rp).length}台を含む。順次確認中）</span>` : ""}</div>` : "";
     const trs = list.slice(0, 150).map((x, i) => x.mine ? `<tr class="sk-me"><td>${i + 1}</td><td class="sk-pn">${x.price.toFixed(1)}</td><td class="sk-pn sk-pt">―</td><td>${x.year ?? ""}</td><td style="text-align:right">${(x.km || 0).toLocaleString()}</td><td>${h(x.color || "")}</td><td colspan="4"><b>▶ この車</b>　${h(x.title)}</td></tr>`
       : `<tr><td>${i + 1}</td><td class="sk-pn">${x.price.toFixed(1)}</td><td class="sk-pn sk-pt">${x.total != null ? Number(x.total).toFixed(1) : ""}</td><td>${x.year ?? ""}</td><td style="text-align:right">${(x.km || 0).toLocaleString()}</td><td>${h(x.color || "")}</td><td class="sk-ph">${x.img ? `<a href="https://www.carsensor.net/usedcar/detail/${h(x.id)}/index.html" target="_blank" rel="noopener"><img loading="lazy" src="https://${h(x.img)}" alt=""></a>` : ""}</td><td class="sk-tt"><a href="https://www.carsensor.net/usedcar/detail/${h(x.id)}/index.html" target="_blank" rel="noopener">${h(x.title.slice(0, 60))}</a>${x.g ? ` <span class="sk-chip">${x.g === 2 ? "同グレード" : "ほぼ同じ"}</span>` : ""}</td><td>${h(x.shop || "")}<div class="sk-sm">${h({ aichi: "愛知", shizuoka: "静岡", kanagawa: "神奈川", gifu: "岐阜" }[x.pref] || "")} ${h(x.city || "")}</div></td><td style="text-align:right">${x.chg ? x.chg + "回" : ""}</td></tr>`).join("");
     body.innerHTML = rows.length ? `${head}<div class="sk-scroll sk-scroll-sim"><table class="sk-tb sk-ls sk-pr"><thead><tr><th>順位</th><th style="text-align:right">本体価格<br>万円</th><th style="text-align:right">総額<br>万円</th><th>年式</th><th style="text-align:right">走行km</th><th>色</th><th>写真</th><th>車名・グレード</th><th>店舗</th><th style="text-align:right">値下げ</th></tr></thead><tbody>${trs}</tbody></table></div><div class="sk-sm" style="margin-top:4px">掲載中 ${rows.length}台（先頭150台まで表示）。${d.gen ? `世代：${h(d.gen.name)}（${String(d.gen.from).slice(0, 4)}年${Number(String(d.gen.from).slice(4))}月〜${d.gen.to >= 999999 ? "現在" : String(d.gen.to).slice(0, 4) + "年" + Number(String(d.gen.to).slice(4)) + "月"}）。` : ""}${d.grade_key ? `同じグレードの判定：「${h(d.grade_key.replace(/TB/g, "ターボ").replace(/HV/g, "ハイブリッド"))}」を、カーセンサーの掲載名のうち車種名・排気量のあと〜補記（装備・保証などの自由記入）の手前の部分と照合しています${d.master ? "（グレード部分の範囲は、カーセンサー登録用のクルママスタにあるグレード名の言葉で判定）" : ""}（全角半角・ターボ/T・ハイブリッド/HV・4WD/AWD・ホンダセンシングの表記ゆれは同じ扱い）。` : ""}カーセンサーの全掲載クロールに基づく数字で、東海4県の取り込みが終わっていない県は台数が少なめです。</div>` : "条件に合う掲載車がありません。年式・走行距離の幅を広げてください。";
