@@ -284,7 +284,16 @@ export async function handleAnalysis(request, env, url) {
       const base = (d) => { const l = shift(d, -364); return l.slice(0, 7) === lyMonth && !closed(l) ? (by[l] || 0) : avg[isOffDay(d) ? "off" : "wk"]; };
       const A = done.reduce((q, d) => q + (by[d] || 0), 0), B = done.reduce((q, d) => q + base(d), 0), R = rest.reduce((q, d) => q + base(d), 0);
       const f = prior == null ? Math.min(1.6, Math.max(0.6, (A + 12) / (B + 12))) : Math.min(1.8, Math.max(0.5, (A + prior * 4) / (B + 4)));
-      return { actual: A, ly_done: Math.round(B * 10) / 10, ly_rest: Math.round(R * 10) / 10, ly_total: Object.entries(by).filter(([d]) => d.slice(0, 7) === lyMonth).reduce((q, [, v]) => q + v, 0), factor: Math.round(f * 100) / 100, forecast: Math.round(A + f * R) };
+      const lyTot = Object.entries(by).filter(([d]) => d.slice(0, 7) === lyMonth).reduce((q, [, v]) => q + v, 0);
+      let est = f * R;
+      if (prior != null) {
+        // 個人：昨年の実績が少ない人（新しい担当者など）は、今月ここまでのペース（土日祝の重みつき）をまぜて予想する
+        const ratio = avg.wk ? avg.off / avg.wk : 1.8, wt = (d) => (isOffDay(d) ? ratio : 1);
+        const wDone = done.reduce((q, d) => q + wt(d), 0), wRest = rest.reduce((q, d) => q + wt(d), 0);
+        const pace = wDone ? A / wDone * wRest : 0, w = Math.min(1, lyTot / 15);
+        est = w * f * R + (1 - w) * pace;
+      }
+      return { actual: A, ly_done: Math.round(B * 10) / 10, ly_rest: Math.round(R * 10) / 10, ly_total: lyTot, factor: Math.round(f * 100) / 100, forecast: Math.round(A + est) };
     };
     const byLy = (m) => (src) => Object.fromEntries(Object.entries(src).filter(([d]) => d.slice(0, 7) === m));
     const shop = calc({ ...byLy(lyMonth)(tot), ...byLy(cur)(tot) });
