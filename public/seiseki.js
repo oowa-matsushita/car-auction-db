@@ -31,8 +31,8 @@ async function loadSeiseki() {
 }
 
 // 担当者を押したとき：直近3か月の月ごとの販売台数（小売のみ）を棒グラフで出す
-function sjChart(st, land) {
-  const d = sj.data, ms = d.months.slice(0, 3).reverse();
+function sjChart(st, land, upto) {
+  const d = sj.data, i0 = Math.max(0, d.months.indexOf(upto)), ms = d.months.slice(i0, i0 + 3).reverse();
   const vals = ms.map((m) => { const r = d.rows.find((x) => x.month === m && x.staff === st); return r ? sjCnt(r) : 0; });
   const mx = Math.max(...vals, land || 0, 1), W = 360, H = 150, bw = 70, gap = (W - bw * ms.length) / (ms.length + 1);
   const bars = vals.map((v, i) => {
@@ -41,7 +41,7 @@ function sjChart(st, land) {
     const vy = lh > hh ? H - 32 - hh : H - 32 - hh;
     return `${dash}<rect x="${x}" y="${H - 28 - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="4" fill="#10b8c4"/><text x="${x + bw / 2}" y="${vy}" text-anchor="middle" font-size="15" font-weight="800" fill="#13234a">${v}台</text><text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#334">${Number(ms[i].slice(5))}月${cur ? "（途中）" : ""}</text>`;
   }).join("");
-  return `<div style="margin:2px 0 8px"><b style="font-size:12px;color:#13234a">直近3か月の販売台数（${sjCh() === "all" ? "小売＋業販" : "小売"}）</b><svg width="100%" viewBox="0 0 ${W} ${H}" style="max-width:${W}px;display:block">${bars}</svg></div>`;
+  return `<div style="margin:2px 0 8px"><b style="font-size:12px;color:#13234a">3か月の販売台数（${sjCh() === "all" ? "小売＋業販" : "小売"}）</b><svg width="100%" viewBox="0 0 ${W} ${H}" style="max-width:${W}px;display:block">${bars}</svg></div>`;
 }
 
 function drawSeiseki() {
@@ -57,9 +57,11 @@ function drawSeiseki() {
   // 今月の着地予想＝ここまでの実績＋残りの日の「昨年の同じ曜日の実績」×直近の昨年比（年末年始休みは0）
   const cm = d.months[0];
   const landOf = sjFcP && sjFcP.month === cm ? (st) => { const f = sjFcP.staff[st]; return f ? { n: f.actual, land: f.forecast } : { n: 0, land: 0 }; } : null;
-  const medal = (i) => (i === 0 ? "🥇 " : i === 1 ? "🥈 " : i === 2 ? "🥉 " : "");
+  // 同じ台数の人は同じ順位・同じメダル（1位が2人なら次は3位）
+  const rankOf = (a) => 1 + list.filter((x) => x.n > a.n).length;
+  const medal = (a) => { const r = rankOf(a); return r === 1 ? "🥇 " : r === 2 ? "🥈 " : r === 3 ? "🥉 " : ""; };
   body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
-    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(i)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地予想 <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null)}</div>`).join("")}</div>`;
+    list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(a)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地予想 <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null, use.length === 1 ? use[0] : d.months[0])}</div>`).join("")}</div>`;
 }
 $("sjSpan").addEventListener("change", () => { sj.open = null; drawSeiseki(); });
 $("sjTgCh").addEventListener("change", () => { sjFc = null; loadTarget(); fetch("/api/forecast?ch=" + tgCh()).then((r) => r.json()).then((f) => { sjFc = f && f.shop ? f : null; if (anTg) drawTarget(); }).catch(() => {}); });
