@@ -13,7 +13,7 @@ const GRADE_NOISE = [
   /\b\d+\s*(?:ニン|人乗?)\b/, /\d+(?:ニン|人乗?)/, /Aステ(?:付|レス)/, /\b\d?[A-Z]?-\d{1,2}\b(?=\s|$)/, /\b[A-Z]{1,3}\s[A-Z]-\d{1,2}\b/, /\b高\d+\b/, /静西\d+/, /\b\d{1,2}[A-Z]\b$/, /\b2WD\b/, /急速充電なし|エコアイドルレス|チェックランプ確認|警告灯点灯|セーフティプラス|セーフティA|リヤエアコン|防水シート|ナビ取付PKG|後席PKG|空気圧警報システムレス|センターコンソールB|レーシングブラック/,
   // 補記（保証・Wあり・売らないで・交換歴など）：グレードではない
   /\d+年保証/, /保証書?\s*(?:なし|無し|あり|有り)/, /W\s*(?:アリ|あり|有り?)/, /(?:メーター)?交換歴?(?:アリ|あり)?・?/, /修復歴(?:アリ|あり|なし)?/, /荷台穴アリ/,
-  /(?:リヤ|リア)?\d+(?:\.\d+)?\s*インチ\S*/, /\d+万引き?/, /社外\S*/, /TM分/, /フォグ(?:付き?|レス)?/, /喫煙車/, /高\d+/, /傷\S*/, /キズ\S*/, /デカール\S*/, /雹害\S*/, /ヒョウ害\S*/, /ヒョウガイ\S*/, /構造変更\S*/, /ウラナイデ!?/, /ウッテイイ.*$/, /売れたら\S*/, /県内販売可/,
+  /(?:リヤ|リア)?\d+(?:\.\d+)?\s*インチ\S*/, /\d+万引き?/, /で買った\S*/, /\s*相当/, /平\d+/, /(?<=\s)\d{2,3}$/, /\d(?:\.\d)?\s*点/, /社外\S*/, /TM分/, /フォグ(?:付き?|レス)?/, /喫煙車/, /高\d+/, /傷\S*/, /キズ\S*/, /デカール\S*/, /雹害\S*/, /ヒョウ害\S*/, /ヒョウガイ\S*/, /構造変更\S*/, /ウラナイデ!?/, /ウッテイイ.*$/, /売れたら\S*/, /県内販売可/,
 ];
 function gradeCore(g) {
   let t = String(g);
@@ -403,7 +403,7 @@ export async function handleTurnover(request, env, url) {
   if (path === "/api/inventory/sold" && method === "GET") {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from") || "") ? url.searchParams.get("from") : "2000-01-01";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
-    const cleanColor = (c) => norm(c).replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}\s*$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^([白黒赤青銀灰紺緑茶])\d+$/, "$1").trim().replace(/\s+\d{2,4}$/, "").trim() || "（色不明）";
+    const cleanColor = (c) => norm(c).replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}\s*$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^([白黒赤青銀灰紺緑茶])\d+$/, "$1").trim().replace(/\s+\d{2,4}$/, "").replace(/(?<=[^\d\s])-?\d{1,3}$/, "").trim() || "（色不明）";
     const gradeNorm = (g, car) => {
       let t = norm(g).split(/[■▼●★☆※◆◇□△▲]/)[0];
       for (let p = true; p;) { const u = t.replace(/\s*[(（][^()（）]*[)）]/g, " "); p = u !== t; t = u; }
@@ -450,7 +450,7 @@ export async function handleTurnover(request, env, url) {
   if (path === "/api/inventory/stock" && method === "GET") {
     const mo = (await db.prepare("SELECT month FROM inv_months WHERE item_count > 0 ORDER BY month DESC LIMIT 1").first())?.month;
     if (!mo) return json({ error: "月初在庫がまだ取り込まれていません" }, 404);
-    const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}\s*$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^\s*([白黒赤青銀灰紺緑茶])\d+\s*$/, "$1").trim().replace(/\s+\d{2,4}$/, "").trim() || "（色不明）";
+    const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}\s*$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^\s*([白黒赤青銀灰紺緑茶])\d+\s*$/, "$1").trim().replace(/\s+\d{2,4}$/, "").replace(/(?<=[^\d\s])-?\d{1,3}$/, "").trim() || "（色不明）";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
     const snap = await db.prepare("SELECT value FROM app_settings WHERE key = 'stock_snapshot'").first().then((r) => (r ? JSON.parse(r.value) : null)).catch(() => null);
     const useSnap = !!(snap && snap.date >= mo + "-01"); // 月初在庫より新しい「現在庫」があれば、それを土台にする
