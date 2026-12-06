@@ -339,7 +339,9 @@ function monthFromName(name) {
 }
 async function importInventory(files) {
   for (const f of [...files]) {
-    const month = monthFromName(f.name) || $("invMonth").value || "";
+    // 在庫一覧表-YYYYMMDD.csv は「現在庫」。月を付けると月初在庫として上書きしてしまうので、月は付けない
+    const snap = /在庫一覧表/.test(f.name);
+    const month = snap ? "" : monthFromName(f.name) || $("invMonth").value || "";
     tvLog(`取り込み中… ${f.name}`);
     try {
       const res = await fetch(`/api/inventory?month=${month}&filename=${encodeURIComponent(f.name)}${$("invNew") && $("invNew").checked ? "&new=1" : ""}`, { method: "POST", body: await readText(f) });
@@ -348,6 +350,9 @@ async function importInventory(files) {
       if (j.kind === "sales") {
         tvLog(`✅ 販売データを取り込みました（${Object.entries(j.months).map(([m, n]) => `${monthLabel(m)} ${n.toLocaleString()}件`).join("、")}）`
           + (j.channels ? `　小売 ${j.channels.retail}台・業販 ${j.channels.wholesale}台・数えない ${j.channels.exclude}台` : ""));
+      } else if (j.kind === "snapshot") {
+        tvLog(`✅ 現在庫（${j.date}時点）${j.count.toLocaleString()}台を取り込みました`);
+        tvStockP = null; // 現在庫を読み直す
       } else {
         tvLog(`✅ ${monthLabel(j.month)}の月初在庫 ${j.count.toLocaleString()}台を取り込みました`);
       }
