@@ -71,6 +71,7 @@ async function skLoadSold() {
   if (sk.sel) skShow(sk.sel);
 }
 // 4WDと書いてあるグレードは、表の下にまとめる（上＝4WD以外、下＝4WD）。行にクラスを付ける
+const skGc = (a, b) => String(a).normalize("NFKC").localeCompare(String(b).normalize("NFKC"), "ja", { numeric: true }); // ABC → あいうえお順
 const skIs4 = (t) => /4WD/i.test(String(t || ""));
 const skPart = (a, f) => [...a.filter((x) => !skIs4(f(x))), ...a.filter((x) => skIs4(f(x)))];
 const skTr = (a, i, f) => `<tr${skIs4(f(a[i])) ? ` class="w4${i === 0 || !skIs4(f(a[i - 1])) ? " w4f" : ""}"` : ""}>`;
@@ -85,7 +86,7 @@ function skShowGrid(m) {
   const cols = [...all].sort((a, b) => ((soldC.get(b) || 0) - (soldC.get(a) || 0)) || ((stockC.get(b) || 0) - (stockC.get(a) || 0)));
   const gmap = new Map(m.grades.map((g) => [g.grade, g]));
   for (const k of Object.keys(sm.grades)) if (!gmap.has(k)) gmap.set(k, { grade: k, n: 0, colors: [] });
-  const grades = skPart([...gmap.values()].sort((a, b) => (b.n - a.n) || ((sm.grades[b.grade]?.n || 0) - (sm.grades[a.grade]?.n || 0)) || String(b.grade).localeCompare(String(a.grade), "ja")), (g) => g.grade);
+  const grades = skPart([...gmap.values()].sort((a, b) => skGc(a.grade, b.grade)), (g) => g.grade);
   const cnt = (g, c) => (g.colors.find((x) => x[0] === c) || [0, 0])[1];
   const sc = (g, c) => sm.grades[g.grade]?.colors[c] || 0;
   const cell = (n, so) => `<td class="${n ? "has" : "nil"}">${n || ""}${so ? `<span class="sk-sold">売${so}</span>` : ""}</td>`;
@@ -120,7 +121,7 @@ function skShowYear(m) {
   for (const [g, o] of Object.entries(sm.grades)) for (const [y, n] of Object.entries(o.years || {})) { const e = ent(g); e.so[y] = (e.so[y] || 0) + n; }
   const yrs = [...new Set([...gs.values()].flatMap((e) => [...Object.keys(e.st), ...Object.keys(e.so)]))].sort((a, b) => era(b) - era(a));
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-  const rows = [...gs.entries()].map(([g, e]) => [g, e, sum(e.st), sum(e.so)]).sort((a, b) => (b[2] - a[2]) || (b[3] - a[3]) || String(b[0]).localeCompare(String(a[0]), "ja"));
+  const rows = [...gs.entries()].map(([g, e]) => [g, e, sum(e.st), sum(e.so)]).sort((a, b) => skGc(a[0], b[0]));
   const rowsP = skPart(rows, (r) => r[0]);
   const tot = (k, y) => rows.reduce((a, r) => a + (r[1][k][y] || 0), 0);
   const cell = (n, so, b) => `<td class="${n ? "has" : "nil"}"${b ? ' style="font-weight:700"' : ""}>${n || ""}${so ? `<span class="sk-sold">売${so}</span>` : ""}</td>`;
@@ -139,7 +140,7 @@ function skShowTurn(m) {
   const gm = new Map(m.grades.map((g) => [g.grade, g.n]));
   for (const k of Object.keys(sm.grades)) if (!gm.has(k)) gm.set(k, 0);
   const rows = [...gm.entries()].map(([g, st]) => { const so = sm.grades[g]?.n || 0, mo = so / months; return { g, st, so, mo, mm: mo > 0 ? st / mo : null, rt: st + so ? so / (st + so) : 0 }; })
-    .sort((a, b) => (b.so - a.so) || (b.st - a.st));
+    .sort((a, b) => skGc(a.g, b.g));
   const rowsP = skPart(rows, (r) => r.g);
   const body = !sd ? "売れた台数を読み込み中…" : sd.err ? "❌ 売上を読み込めませんでした（" + h(sd.err) + "）" : "";
   const mmTxt = (r) => r.mm == null ? (r.st ? "売れず" : "") : r.mm.toFixed(1) + "か月";
