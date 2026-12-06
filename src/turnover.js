@@ -403,7 +403,7 @@ export async function handleTurnover(request, env, url) {
   if (path === "/api/inventory/sold" && method === "GET") {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get("from") || "") ? url.searchParams.get("from") : "2000-01-01";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
-    const cleanColor = (c) => norm(c).replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^([白黒赤青銀灰紺緑茶])\d+$/, "$1").trim() || "（色不明）";
+    const cleanColor = (c) => norm(c).replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}\s*$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^([白黒赤青銀灰紺緑茶])\d+$/, "$1").trim() || "（色不明）";
     const gradeNorm = (g, car) => {
       let t = norm(g).split(/[■▼●★☆※◆◇□△▲]/)[0];
       for (let p = true; p;) { const u = t.replace(/\s*[(（][^()（）]*[)）]/g, " "); p = u !== t; t = u; }
@@ -450,7 +450,7 @@ export async function handleTurnover(request, env, url) {
   if (path === "/api/inventory/stock" && method === "GET") {
     const mo = (await db.prepare("SELECT month FROM inv_months WHERE item_count > 0 ORDER BY month DESC LIMIT 1").first())?.month;
     if (!mo) return json({ error: "月初在庫がまだ取り込まれていません" }, 404);
-    const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^\s*([白黒赤青銀灰紺緑茶])\d+\s*$/, "$1").trim() || "（色不明）";
+    const cleanColor = (c) => String(c ?? "").normalize("NFKC").replace(/\d{1,2}\/\d{1,2}.*$/, "").replace(/\s+\d{2,4}\s*$/, "").replace(/\s*No\s*\S*/i, "").replace(/[★☆※]/g, "").replace(/\s*[(（][^()（）]*有[^()（）]*[)）]/g, "").replace(/^\s*([白黒赤青銀灰紺緑茶])\d+\s*$/, "$1").trim() || "（色不明）";
     const norm = (x) => String(x ?? "").normalize("NFKC").replace(/\s+/g, " ").trim();
     const snap = await db.prepare("SELECT value FROM app_settings WHERE key = 'stock_snapshot'").first().then((r) => (r ? JSON.parse(r.value) : null)).catch(() => null);
     const useSnap = !!(snap && snap.date >= mo + "-01"); // 月初在庫より新しい「現在庫」があれば、それを土台にする
