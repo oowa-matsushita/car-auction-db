@@ -388,6 +388,6 @@ export function withRegisterTab(res) {
     .on("head", { element(e) { e.append(REG_STYLE, { html: true }); } })
     .on('button[data-tab="review"]', { element(e) { e.after(REG_BUTTON, { html: true }); } })
     .on("section#tab-turnover", { element(e) { e.before(REG_SECTION, { html: true }); } })
-    .on('script[src="turnover.js"]', { element(e) { e.after(REG_SCRIPT, { html: true }); } })
+    .on('script[src^="turnover.js"]', { element(e) { e.after(REG_SCRIPT, { html: true }); } })
     .transform(res);
 }
