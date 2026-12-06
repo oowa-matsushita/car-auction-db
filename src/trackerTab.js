@@ -38,7 +38,7 @@ export function withTrackerTab(res) {
     .on("head", { element(e) { e.append(STYLE, { html: true }); } })
     .on('button[data-tab="review"]', { element(e) { e.after(BUTTON, { html: true }); } })
     .on("section#tab-turnover", { element(e) { e.before(SECTION, { html: true }); } })
-    .on('script[src="turnover.js"]', {
+    .on('script[src^="turnover.js"]', {
       element(e) {
         e.before(BEFORE, { html: true });
         e.after(AFTER, { html: true });
