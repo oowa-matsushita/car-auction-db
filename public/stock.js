@@ -12,7 +12,7 @@ async function loadStock() {
 }
 async function skLoad() {
   sk.loading = true; $("skInfo").textContent = "読み込み中…";
-  try { const res = await fetch("/api/inventory/stock"); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.data = d; }
+  try { const res = await fetch("/api/inventory/stock?push=1"); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.data = d; }
   catch (e) { $("skInfo").textContent = "❌ 読み込めませんでした（" + e.message + "）"; sk.loading = false; return; }
   sk.loading = false; skInfo(); skMakers(); $("skQ").focus(); skLoadSold();
 }

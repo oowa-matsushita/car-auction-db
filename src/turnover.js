@@ -554,6 +554,15 @@ export async function handleTurnover(request, env, url) {
     }
     const out = [...models.values()].map((m) => ({ name: m.name, maker: m.maker, n: m.n, base: m.base, bought: m.bought, items: m.items.sort((a, b) => String(a[3]).localeCompare(String(b[3]), "ja") || String(a[0]).localeCompare(String(b[0]))),
       grades: [...m.grades.values()].map((g) => ({ grade: g.grade, n: g.n, colors: [...g.colors].sort((a, b) => b[1] - a[1]) })).sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
+    // 競合落品トラッカーのAIに、自社の現在庫を渡す（?push=1 のとき）
+    if (url.searchParams.get("push") === "1" && env.TRACKER && env.TRACKER_TOKEN) {
+      try {
+        const yr = (fr) => { const m = /^R(\d{2})/.exec(fr || ""); return m ? 2018 + Number(m[1]) : null; };
+        const its = [];
+        for (const m of out) for (const it of m.items) { const p = Number(it[6]); its.push([m.maker, m.name, yr(it[2]), it[5], p > 0 ? Math.round(p / 1000) / 10 : null]); }
+        await env.TRACKER.fetch(new Request("https://carsensor-tracker.internal/api/own-stock", { method: "POST", headers: { "x-mms-token": env.TRACKER_TOKEN, "content-type": "application/json" }, body: JSON.stringify({ date: (snap && snap.date) || mo, items: its }) }));
+      } catch {}
+    }
     return json({ month: mo, snapshot: useSnap ? snap : null, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
   }
 
