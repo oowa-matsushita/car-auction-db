@@ -418,7 +418,7 @@ function setDualScale() {
 const tick = (v) => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(1));
 function dualChartSvg(points, w, h) {
   setDualScale();
-  const padL = 46, padR = 50, padT = 24, padB = 40;
+  const padL = 46, padR = 50, padT = 24, padB = 58;
   const iw = w - padL - padR, ih = h - padT - padB;
   const yr = (v) => padT + ih - (Math.max(0, Math.min(1, v / DUAL.rateMax))) * ih;
   const yg = (v) => padT + ih - (Math.max(0, Math.min(1, v / DUAL.grossMax))) * ih;
@@ -433,14 +433,14 @@ function dualChartSvg(points, w, h) {
   points.forEach((p, i) => { g += `<text x="${cx(i)}" y="${padT + ih + 16}" text-anchor="middle" font-size="10" fill="${INK2}">${shortMonth(p.month, i === 0)}</text>`; });
   // 凡例
   g += `<g font-size="11" fill="${INK}"><line x1="${padL}" x2="${padL + 18}" y1="${h - 8}" y2="${h - 8}" stroke="${BAR}" stroke-width="2.5"/><circle cx="${padL + 9}" cy="${h - 8}" r="3.5" fill="${BAR}"/><text x="${padL + 24}" y="${h - 4}">回転率（左の目盛り）</text>
-    <line x1="${padL + 150}" x2="${padL + 168}" y1="${h - 8}" y2="${h - 8}" stroke="${GROSS}" stroke-width="2.5" stroke-dasharray="5 3"/><rect x="${padL + 155.5}" y="${h - 11.5}" width="7" height="7" fill="${GROSS}"/><text x="${padL + 174}" y="${h - 4}">平均台粗利（右の目盛り）</text>${w >= 560 ? `<rect x="${padL + 330}" y="${h - 14}" width="12" height="10" rx="2" fill="#cdd5e1"/><text x="${padL + 347}" y="${h - 4}">販売台数（棒・数字）</text>` : ""}</g>`;
+    <line x1="${padL + 150}" x2="${padL + 168}" y1="${h - 8}" y2="${h - 8}" stroke="${GROSS}" stroke-width="2.5" stroke-dasharray="5 3"/><rect x="${padL + 155.5}" y="${h - 11.5}" width="7" height="7" fill="${GROSS}"/><text x="${padL + 174}" y="${h - 4}">平均台粗利（右の目盛り）</text>${w >= 560 ? `<rect x="${padL + 330}" y="${h - 14}" width="12" height="10" rx="2" fill="#cdd5e1"/><text x="${padL + 347}" y="${h - 4}">販売台数（棒・月の下の数字）</text>` : ""}</g>`;
   // 販売台数（背景の棒。棒の高さは表示中の最大の月を基準にした目安。数字は棒の下に出す）
   const smax = Math.max(1, ...points.map((p) => p.sold || 0)), bw = Math.min(46, band * 0.5);
   points.forEach((p, i) => {
     if (p.sold == null) return;
     const bh = (p.sold / smax) * ih * 0.42;
     g += `<rect x="${cx(i) - bw / 2}" y="${padT + ih - bh}" width="${bw}" height="${bh}" rx="3" fill="#cdd5e1" opacity=".55"/>`;
-    g += `<text x="${cx(i)}" y="${padT + ih - 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#4a5568">${p.sold}台</text>`;
+    g += `<text x="${cx(i)}" y="${padT + ih + 31}" text-anchor="middle" font-size="11" font-weight="700" fill="#4a5568">${p.sold}台</text>`;
   });
   const series = [
     { key: "rate", y: yr, max: DUAL.rateMax, color: BAR, dash: "", fmt: (v) => (v * 100).toFixed(1) + "%", above: true, shape: "circle" },
