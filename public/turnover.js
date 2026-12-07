@@ -240,10 +240,31 @@ function openWx() {
 $("wxBtn").onclick = openWx;
 loadWx();
 
+// 現在庫と不足の判定（当月だけ）。OEMをまとめた行（「ライズ（ロッキーを含む）」）は、含まれる車種の在庫も足す
+function stockOf(m) {
+  if (!tvStock) return null;
+  const i = m.name.indexOf("（"), base = i > 0 ? m.name.slice(0, i) : m.name;
+  let n = tvStock.get(base) ?? tvStock.get(m.name) ?? 0;
+  if (i > 0) for (const x of m.name.slice(i + 1).replace(/[）)].*$/, "").replace(/を含む$/, "").split(/[、,・]/)) n += tvStock.get(x.trim()) ?? 0;
+  return n;
+}
+// 月の販売ペース＝月初在庫×着地予想。在庫月数＝現在庫÷ペース。1か月未満＝不足、0.5か月未満＝かなり不足、0台でペース1台以上＝在庫切れ
+const SHORT_MID = 1, SHORT_LOW = 0.5;
+function stockInfo(m) {
+  const n = stockOf(m);
+  if (n == null || !fcOn() || m.rate == null) return null;
+  const pace = m.opening * m.rate * tvForecast.factor, cover = pace > 0 ? n / pace : null;
+  let state = "", cls = "tv-dim";
+  if (pace >= 1 && n === 0) { state = "在庫切れ"; cls = "st-out"; }
+  else if (cover != null && cover < SHORT_LOW) { state = "かなり不足"; cls = "st-low"; }
+  else if (cover != null && cover < SHORT_MID) { state = "不足"; cls = "st-mid"; }
+  else if (cover != null) state = "足りている";
+  return { n, pace, cover, state, cls };
+}
 function sortModels(list) {
   const { key, dir } = tvSort, sign = dir === "asc" ? 1 : -1;
   return [...list].sort((a, b) => {
-    const val = (m) => (key === "weather" ? weatherOf(m)?.score ?? null : key === "forecast" ? m.rate : m[key]);
+    const val = (m) => (key === "weather" ? weatherOf(m)?.score ?? null : key === "forecast" ? m.rate : key === "stock" ? stockOf(m) : key === "cover" ? (stockInfo(m) || {}).cover ?? null : m[key]);
     const va = val(a), vb = val(b);
     if (va == null && vb == null) return 0;
     if (va == null) return 1;
@@ -260,6 +281,8 @@ function drawModels() {
   });
   const q = $("tvModelFilter").value.trim().normalize("NFKC").toUpperCase().replace(/[\s\-‐－]/g, "");
   $("tvFcHead").hidden = !fcOn();
+  document.querySelectorAll(".tvStHead").forEach((x) => { x.hidden = !fcOn(); });
+  tvLoadStock().then(() => { if (!tvStockDrawn) { tvStockDrawn = true; drawModels(); } });
   const minOn = $("tvMinOn").checked, minN = Number($("tvMinN").value) || 0;
   const list = sortModels(tvModels).filter((m) => (!q || m.name.normalize("NFKC").toUpperCase().replace(/[\s\-‐－]/g, "").includes(q)) && (!minOn || m.opening >= minN));
   $("tvModelRows").innerHTML = list.map((m) => `<tr data-key="${h(m.key)}" class="${m.key === tvSelKey ? "sel" : ""}">
@@ -268,11 +291,14 @@ function drawModels() {
     <td class="n">${m.sold.toLocaleString()}台</td>
     <td class="n tv-rate">${m.rate == null ? '<span class="tv-dim" style="font-size:12px;font-weight:400">月初在庫なし</span>' : pct(m.rate)}</td>
     ${fcOn() ? `<td class="n">${fcHtml(m.rate, tvForecast)}</td>` : ""}
+    ${fcOn() ? (() => { const si = stockInfo(m); return si
+      ? `<td class="n">${si.n}台</td><td class="tv-st ${si.cls}" title="月の販売ペース ${si.pace.toFixed(1)}台 → 現在庫は${si.cover == null ? "—" : si.cover.toFixed(1)}か月分">${si.state}${si.cover != null && si.state !== "在庫切れ" ? `<small>${si.cover.toFixed(1)}か月</small>` : ""}</td>`
+      : '<td class="n tv-dim">—</td><td class="tv-st tv-dim">—</td>'; })() : ""}
     <td class="n">${man1(m.gross_avg)}</td>
     ${(() => { const w = weatherOf(m); return w
       ? `<td class="tv-wx${w.label === "台風" ? " wx-red" : ""}" title="${w.label}（回転率${rateScore(m.rate)}点＋台粗利${grossScore(m.gross_avg)}点＝${w.score}点）"><span>${w.icon}</span>${w.label}</td>`
       : '<td class="tv-wx tv-dim" title="月初在庫か台粗利が無いため判定できません">—</td>'; })()}
-  </tr>`).join("") || '<tr><td colspan="7" class="tv-dim">該当する車がありません</td></tr>';
+  </tr>`).join("") || '<tr><td colspan="9" class="tv-dim">該当する車がありません</td></tr>';
 }
 $("tvModelFilter").addEventListener("input", drawModels);
 // クリア：車名のしぼり込み・月初在庫●台以上（5台に戻す）・並べ替え（天気の良い順）・選んだ車とグラフを はじめの状態に戻す
@@ -371,7 +397,7 @@ function tvLoadStock() {
   if (!tvStockP) tvStockP = fetch("/api/inventory/stock").then((r) => r.json()).then((d) => { tvStock = new Map((d.models || []).map((x) => [x.name, x.n])); tvStockAsOf = d.snapshot ? d.snapshot.date : ""; }).catch(() => { tvStockP = null; });
   return tvStockP;
 }
-let tvStockAsOf = "";
+let tvStockAsOf = "", tvStockDrawn = false;
 let tvHistSeq = 0;
 async function loadHistory() {
   const seq = ++tvHistSeq;

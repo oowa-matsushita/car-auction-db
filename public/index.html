@@ -480,6 +480,8 @@
   #tvModelRows tr { cursor: pointer; }
   .tv-wx { white-space: nowrap; font-size: 12px; }
   .tv-wx span { font-size: 18px; margin-right: 4px; vertical-align: middle; }
+  .tv-st { white-space: nowrap; font-weight: 700; font-size: 12px; text-align: center; } .tv-st small { display: block; font-weight: 400; font-size: 10px; color: #5b6475; }
+  .tv-st.st-out { background: #fde2e2; color: #b00020; } .tv-st.st-low { background: #fdebd9; color: #c2410c; } .tv-st.st-mid { background: #fff6d6; color: #92700c; }
   /* 台風は赤（青い🌀の絵文字を赤っぽく変える） */
   .wx-red { color: #d32f2f; font-weight: 700; }
   .wx-red span, .wx-red i { font-style: normal; filter: hue-rotate(150deg) saturate(2.5); }
@@ -710,7 +712,7 @@
       <span class="tv-note" id="wxLegend" style="margin-left:10px"></span>
       </div>
       <div class="scroll">
-        <table class="tv-table" style="min-width:0;width:auto"><thead><tr id="tvModelHead"><th data-sort="name" style="min-width:120px">車名</th><th data-sort="opening">月初在庫</th><th data-sort="sold">販売台数</th><th data-sort="rate">回転率</th><th data-sort="forecast" id="tvFcHead" hidden>着地予想</th><th data-sort="gross_avg">平均台粗利</th><th data-sort="weather">天気</th></tr></thead>
+        <table class="tv-table" style="min-width:0;width:auto"><thead><tr id="tvModelHead"><th data-sort="name" style="min-width:120px">車名</th><th data-sort="opening">月初在庫</th><th data-sort="sold">販売台数</th><th data-sort="rate">回転率</th><th data-sort="forecast" id="tvFcHead" hidden>着地予想</th><th data-sort="stock" class="tvStHead" hidden title="今ある台数（在庫タブと同じ）">現在庫</th><th data-sort="cover" class="tvStHead" hidden title="現在庫 ÷ 月の販売ペース（月初在庫×着地予想）。1か月未満＝不足、0.5か月未満＝かなり不足">在庫の状態</th><th data-sort="gross_avg">平均台粗利</th><th data-sort="weather">天気</th></tr></thead>
         <tbody id="tvModelRows"></tbody></table>
       </div>
     </div>
@@ -1189,7 +1191,7 @@ load();
 watchProgress();
 </script>
 <script src="review.js"></script>
-<script src="turnover.js?v=1206a"></script>
+<script src="turnover.js?v=1207a"></script>
 <script src="news.js"></script>
 <script src="analysis.js?v=1204g"></script>
 <script src="seiseki.js?v=1205k"></script>
