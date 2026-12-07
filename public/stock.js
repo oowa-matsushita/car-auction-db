@@ -24,7 +24,7 @@ function skInfo() {
 // メーカー → 車種の選択
 const skMkName = (m) => String(m.maker || "").trim() || "（メーカー不明）";
 const SK_MK = ["トヨタ", "日産", "ホンダ", "マツダ", "スバル", "スズキ", "三菱", "ダイハツ", "三菱ふそう"]; // 在庫管理システムのメーカー順
-const skMkRank = (k) => { const i = SK_MK.indexOf(String(k).normalize("NFKC")); return i < 0 ? 99 : i; };
+const skMkRank = (k) => { const n = String(k).normalize("NFKC"), i = SK_MK.indexOf(n === "ニッサン" ? "日産" : n); return i < 0 ? 99 : i; };
 function skMakers() {
   const c = new Map(); for (const m of sk.data.models) c.set(skMkName(m), (c.get(skMkName(m)) || 0) + m.n);
   $("skMk").innerHTML = '<option value="">メーカー</option>' + [...c].sort((a, b) => skMkRank(a[0]) - skMkRank(b[0]) || b[1] - a[1]).map(([k, n]) => `<option value="${h(k)}">${h(k)}（${n}台）</option>`).join("");
