@@ -23,15 +23,17 @@ function skInfo() {
 
 // メーカー → 車種の選択
 const skMkName = (m) => String(m.maker || "").trim() || "（メーカー不明）";
+const SK_MK = ["トヨタ", "日産", "ホンダ", "マツダ", "スバル", "スズキ", "三菱", "ダイハツ", "三菱ふそう"]; // 在庫管理システムのメーカー順
+const skMkRank = (k) => { const i = SK_MK.indexOf(String(k).normalize("NFKC")); return i < 0 ? 99 : i; };
 function skMakers() {
   const c = new Map(); for (const m of sk.data.models) c.set(skMkName(m), (c.get(skMkName(m)) || 0) + m.n);
-  $("skMk").innerHTML = '<option value="">メーカー</option>' + [...c].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<option value="${h(k)}">${h(k)}（${n}台）</option>`).join("");
+  $("skMk").innerHTML = '<option value="">メーカー</option>' + [...c].sort((a, b) => skMkRank(a[0]) - skMkRank(b[0]) || b[1] - a[1]).map(([k, n]) => `<option value="${h(k)}">${h(k)}（${n}台）</option>`).join("");
 }
 $("skMk").addEventListener("change", () => {
   const k = $("skMk").value, md = $("skMd");
   md.innerHTML = '<option value="">車種</option>'; md.disabled = !k;
   if (!k || !sk.data) return;
-  md.innerHTML += sk.data.models.filter((m) => skMkName(m) === k).sort((a, b) => b.n - a.n).map((m) => `<option value="${h(m.name)}">${h(m.name)}（${m.n}台）</option>`).join("");
+  md.innerHTML += sk.data.models.filter((m) => skMkName(m) === k).sort((a, b) => skGc(a.name, b.name)).map((m) => `<option value="${h(m.name)}">${h(m.name)}（${m.n}台）</option>`).join("");
   md.focus();
 });
 $("skMd").addEventListener("change", () => {
