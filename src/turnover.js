@@ -558,7 +558,7 @@ export async function handleTurnover(request, env, url) {
   }
 
   // データ更新日（ヘッダーのロゴの下に出す）
-  if (path === "/api/data-updated" && method === "GET") {
+  if (path === "/api/inventory/updated" && method === "GET") {
     const u = await dataUpdates(db), both = (u.stock || []).filter((d) => (u.sales || []).includes(d)).sort();
     return json({ date: both.length ? both[both.length - 1] : null, stock: (u.stock || []).slice(-1)[0] || null, sales: (u.sales || []).slice(-1)[0] || null });
   }

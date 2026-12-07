@@ -1202,6 +1202,6 @@ watchProgress();
 <script src="seiseki.js?v=1205k"></script>
 <script src="position.js"></script>
 <script src="stock.js?v=1207h"></script>
-<script>fetch("/api/data-updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
+<script>fetch("/api/inventory/updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
 </body>
 </html>
