@@ -17,10 +17,17 @@ const GRADE_NOISE = [
   /\S*付(?=\s|$)/, /付(?=快適パック)/,
 ];
 // グレードに「【OEM】マツダ キャロル」とあれば、その車はマツダのキャロル（アルトのOEM車）として扱う
+// 車名は、知っているOEM車の名前の中でいちばん長く合うものを使う（「クリッパーバンDX」→「クリッパーバン」）。無ければ最初の一語
+const OEM_EXTRA = ["クリッパーEV", "ミニキャブEV", "ミニキャブミーブ", "ボンゴブローニィ", "ボンゴ", "タイタン", "ランディ", "デリカD:2", "デリカD:3", "プレオ"];
 export function oemFix(v) {
-  const m = String(v.grade || "").normalize("NFKC").match(/OEM[】\])）]?\s*(トヨタ|ニッサン|日産|ホンダ|マツダ|スバル|スズキ|三菱|ミツビシ|ダイハツ)\s*([^\s]+)/);
+  const m = String(v.grade || "").normalize("NFKC").match(/OEM[】\])）]?\s*(トヨタ|ニッサン|日産|ホンダ|マツダ|スバル|スズキ|三菱|ミツビシ|ダイハツ)\s*(.*)$/);
   if (!m) return v;
-  v.maker = m[1] === "日産" ? "ニッサン" : m[1] === "ミツビシ" ? "三菱" : m[1]; v.car_name = m[2];
+  const rest = m[2].replace(/\s+/g, "").toUpperCase();
+  const keys = [...Object.keys(OEM_MAP), ...OEM_EXTRA].sort((a, b) => b.length - a.length);
+  const hit = keys.find((k) => rest.startsWith(k.toUpperCase()));
+  const name = hit || m[2].trim().split(/\s+/)[0];
+  if (!name) return v;
+  v.maker = m[1] === "日産" ? "ニッサン" : m[1] === "ミツビシ" ? "三菱" : m[1]; v.car_name = name;
   return v;
 }
 function gradeCore(g) {
@@ -517,6 +524,17 @@ export async function handleTurnover(request, env, url) {
     return json({ month: mo, snapshot: useSnap ? snap : null, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
   }
 
+  // 保存済みの在庫のうち、グレードに【OEM】とあるものの車名・メーカーを付け直す（数え直し用）
+  if (path === "/api/inventory/oem-fix" && method === "POST") {
+    const { results } = await db.prepare("SELECT rowid AS id, car_name, maker, grade FROM inv_items WHERE grade LIKE '%OEM%'").all();
+    const st = []; let n = 0;
+    for (const r of results) {
+      const o = { car_name: r.car_name, maker: r.maker, grade: r.grade }; oemFix(o);
+      if (o.car_name !== r.car_name || o.maker !== r.maker) { st.push(db.prepare("UPDATE inv_items SET car_name = ?, maker = ? WHERE rowid = ?").bind(o.car_name, o.maker, r.id)); n++; }
+    }
+    for (let k = 0; k < st.length; k += 50) await db.batch(st.slice(k, k + 50));
+    return json({ ok: true, checked: results.length, changed: n });
+  }
   if (path === "/api/inventory" && method === "POST") {
     const month = url.searchParams.get("month") || "";
     const rows = parseDelimited(await request.text());
