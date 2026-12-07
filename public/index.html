@@ -517,6 +517,7 @@
   .sk-bars { max-width: 640px; } .sk-bars td { padding: 5px 12px 5px 0 !important; vertical-align: middle; } .sk-bars td:nth-child(2) { width: 46%; } .sk-bars td:last-child { text-align: left !important; padding-left: 10px !important; color: #556; white-space: nowrap; }
   .sk-bar { height: 12px; background: linear-gradient(90deg, #f0a13a, #f5b95f); }
   .sk-mx td:first-child, .sk-mx th:first-child { min-width: 190px; position: sticky; left: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 #e3e8f0; }
+  .sk-mx th:first-child { background: #13234a !important; color: #e8f3f6 !important; z-index: 3; } .sk-mx th.tot { color: #13234a !important; }
   .sk-mx thead th { background: #13234a; color: #e8f3f6; font-weight: 600; font-size: 12.5px; padding: 8px !important; }
   .sk-mx tbody tr:hover td { filter: brightness(.97); }
   .sk-chart-row { margin-bottom: 4px; }
@@ -1212,7 +1213,7 @@ watchProgress();
 <script src="analysis.js?v=1204g"></script>
 <script src="seiseki.js?v=1205k"></script>
 <script src="position.js"></script>
-<script src="stock.js?v=1207k"></script>
+<script src="stock.js?v=1207l"></script>
 <script>fetch("/api/inventory/updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
 </body>
 </html>
