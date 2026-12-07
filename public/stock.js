@@ -115,7 +115,7 @@ function skShowGrid(m) {
   const list = `<div style="overflow-x:auto"><table class="sk-tb sk-ls"><thead><tr><th>仕入日</th><th>在庫番号</th><th>初年度</th><th>車名/グレード</th><th>ボディーカラー</th><th style="text-align:right">走行km</th><th style="text-align:right">予定価格</th><th>車台番号</th></tr></thead><tbody>${
     m.items.map((r) => `<tr data-sn="${h(r[1])}"><td>${h(r[0])}</td><td>${h(r[1])}</td><td>${h(r[2])}</td><td>${h(m.name)} : ${h(r[3])}${r[8] ? ' <span class="sk-chip" title="今月の仕入れ（仕入れ台帳）">仕入れ</span>' : ""}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td><td style="text-align:right">${yen(r[6])}</td><td>${h(r[7] || "")}</td></tr>`).join("")}</tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
-    ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${skCmBar()}${matrix}</div>
+    ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-soldi" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${skCmBar()}${matrix}</div>
     <div class="sk-card sk-pwrap"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div><div class="sk-scroll">${list}</div></div>`;
   skTotCol();
 }
@@ -140,7 +140,7 @@ function skShowYear(m) {
   sk.hm = { st: Math.max(1, ...rows.flatMap((r) => yrs.map((y) => r[1].st[y] || 0))), so: Math.max(1, ...rows.flatMap((r) => yrs.map((y) => r[1].so[y] || 0))) };
   const cell = (n, so, b) => skCellHtml(n, so, !!b);
   const note = !sd ? "売れた台数を読み込み中…" : sd.err ? "❌ 売上を読み込めませんでした（" + h(sd.err) + "）" : "";
-  $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">年式（初年度登録）× グレード　大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数　${note}<br><span style="font-weight:400;color:#667">売れた車の年式は、車台番号・走行距離（±300km）で在庫・仕入れ台帳から照合。照合できないものは「不明」</span></div>
+  $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">年式（初年度登録）× グレード　大きい数字＝在庫、<span class="sk-soldi" style="margin:0">売N</span>＝${h(per)}に売れた台数　${note}<br><span style="font-weight:400;color:#667">売れた車の年式は、車台番号・走行距離（±300km）で在庫・仕入れ台帳から照合。照合できないものは「不明」</span></div>
     ${skCmBar()}<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${yrs.map((y) => `<th>${y === "不明" ? y : y + "年"}</th>`).join("")}</tr></thead><tbody>${
     rowsP.map((r, i) => `${skTr(rowsP, i, (x) => x[0])}<td>${h(r[0])}</td>${cell(r[2], r[3], 1)}${yrs.map((y) => cell(r[1].st[y] || 0, r[1].so[y] || 0)).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.items.length, sm.n, 1)}${yrs.map((y) => cell(tot("st", y), tot("so", y), 1)).join("")}</tr></tfoot></table></div></div>`;
   skTotCol();
