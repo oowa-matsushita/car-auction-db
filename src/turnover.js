@@ -439,6 +439,16 @@ export async function handleTurnover(request, env, url) {
     const cn = (x) => String(x || "").toUpperCase().replace(/[-－‐\s　]/g, "");
     for (const r of pi) { const y = frY(r.first_reg); if (!y) continue; const e = { km: r.mileage_km, y }; (pool.get(modelKey(r.car_name)) || pool.set(modelKey(r.car_name), []).get(modelKey(r.car_name))).push(e); if (cn(r.chassis_no).length >= 5) byCh.set(cn(r.chassis_no), y); if (r.stock_no) bySn.set(r.stock_no, y); }
     for (const r of pv) { const y = yrOf(r.year); if (!y) continue; const e = { km: r.mileage_km, y }; (pool.get(modelKey(r.car_name)) || pool.set(modelKey(r.car_name), []).get(modelKey(r.car_name))).push(e); if (cn(r.chassis_no).length >= 5) byCh.set(cn(r.chassis_no), y); if (r.control_no) bySn.set(r.control_no, y); }
+    // 仕入れ日を知るための在庫番号：同じ車種で走行距離がいちばん近い（±300km）在庫・仕入れ台帳の車から探す
+    const pool2 = new Map();
+    for (const r of pi) if (r.stock_no && r.mileage_km != null) (pool2.get(modelKey(r.car_name)) || pool2.set(modelKey(r.car_name), []).get(modelKey(r.car_name))).push({ km: r.mileage_km, sn: r.stock_no });
+    for (const r of pv) if (r.control_no && r.mileage_km != null) (pool2.get(modelKey(r.car_name)) || pool2.set(modelKey(r.car_name), []).get(modelKey(r.car_name))).push({ km: r.mileage_km, sn: r.control_no });
+    const snOf = (r) => {
+      if (r.stock_no) return r.stock_no;
+      if (r.mileage == null) return "";
+      let bd = 301, sn = ""; for (const e of pool2.get(modelKey(r.car_name)) || []) { const d = Math.abs(e.km - r.mileage); if (d < bd) { bd = d; sn = e.sn; } }
+      return sn;
+    };
     const yearOf = (r) => {
       let y = (cn(r.chassis_no).length >= 5 && byCh.get(cn(r.chassis_no))) || (r.stock_no && bySn.get(r.stock_no)) || "";
       if (!y && r.mileage != null) { let bd = 301; for (const e of pool.get(modelKey(r.car_name)) || []) { if (e.km == null) continue; const d = Math.abs(e.km - r.mileage); if (d < bd) { bd = d; y = e.y; } } }
@@ -458,7 +468,7 @@ export async function handleTurnover(request, env, url) {
       g.n++; g.colors[col] = (g.colors[col] || 0) + 1;
       const yr = yearOf(r); g.years ||= {}; g.years[yr] = (g.years[yr] || 0) + 1;
       // 売れた日数：在庫番号 Z26-1101-60 → 2026年11月1日に仕入れ。契約日までの日数
-      const sn = /^Z(\d{2})-(\d{2})(\d{2})-/.exec(String(r.stock_no || "").trim().toUpperCase().replace(/[－‐]/g, "-"));
+      const sn = /^Z(\d{2})-(\d{2})(\d{2})-/.exec(String(snOf(r) || "").trim().toUpperCase().replace(/[－‐]/g, "-"));
       if (sn && r.contract_date) {
         const b = Date.UTC(2000 + Number(sn[1]), Number(sn[2]) - 1, Number(sn[3])), c = Date.parse(String(r.contract_date).replace(/\//g, "-").slice(0, 10));
         const dd = Math.round((c - b) / 86400000);
