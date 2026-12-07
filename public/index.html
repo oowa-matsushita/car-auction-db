@@ -457,7 +457,8 @@
   #pdfDlg iframe { width: 100%; height: calc(100% - 44px); border: 0; background: #555; }
   /* ---- タブ（画面の切り替え） ---- */
   .tabs { display: flex; align-items: flex-end; gap: 2px; background: #0b1530; padding: 6px 10px 0; }
-  .tabs .logo { background: #fff; border-radius: 5px; padding: 3px 9px; margin: 0 14px 5px 2px; display: inline-flex; align-self: center; }
+  .tabs .logo { background: #fff; border-radius: 5px; padding: 3px 9px 2px; margin: 0 14px 5px 2px; display: inline-flex; flex-direction: column; align-items: center; align-self: center; }
+  .tabs .logo small { font-size: 10px; color: #4a5568; line-height: 1.3; white-space: nowrap; font-weight: 700; }
   .tabs .logo svg { height: 30px; width: auto; display: block; }
   .tabs button { border: 0; border-radius: 7px 7px 0 0; padding: 7px 18px; background: #24345c; color: #b9c6e4; font: inherit; font-weight: 700; cursor: pointer; }
   .tabs button:hover { background: #2f4377; color: #fff; }
@@ -513,7 +514,7 @@
 <body>
 
 <nav class="tabs">
-  <span class="logo" title="MMS INVENTORY SYSTEM"><svg viewBox="30 30 670 200" role="img" aria-label="MMS INVENTORY SYSTEM"><polygon points="40,168 105,45 158,45 93,168" fill="#d9000d"/><polygon points="112,168 177,45 230,45 165,168" fill="#d9000d"/><text x="205" y="168" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-style="italic" font-size="188" textLength="485" lengthAdjust="spacingAndGlyphs" fill="#0a0a0a">MMS</text><text x="90" y="214" font-family="Arial,sans-serif" font-weight="700" font-size="30" letter-spacing="9" textLength="560" fill="#0a0a0a">MMS INVENTORY SYSTEM</text></svg></span>
+  <span class="logo" title="MMS INVENTORY SYSTEM"><svg viewBox="30 30 670 200" role="img" aria-label="MMS INVENTORY SYSTEM"><polygon points="40,168 105,45 158,45 93,168" fill="#d9000d"/><polygon points="112,168 177,45 230,45 165,168" fill="#d9000d"/><text x="205" y="168" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-style="italic" font-size="188" textLength="485" lengthAdjust="spacingAndGlyphs" fill="#0a0a0a">MMS</text><text x="90" y="214" font-family="Arial,sans-serif" font-weight="700" font-size="30" letter-spacing="9" textLength="560" fill="#0a0a0a">MMS INVENTORY SYSTEM</text></svg><small id="dataUpd" title="当日の在庫一覧表と契約データの両方をアップロードした日"></small></span>
   <button data-tab="ledger">📋 仕入れ台帳</button>
   <button data-tab="stock">📦 在庫</button>
   <button data-tab="turnover">🔄 回転率</button>
@@ -1201,5 +1202,6 @@ watchProgress();
 <script src="seiseki.js?v=1205k"></script>
 <script src="position.js"></script>
 <script src="stock.js?v=1207h"></script>
+<script>fetch("/api/data-updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
 </body>
 </html>

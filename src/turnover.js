@@ -30,6 +30,17 @@ export function oemFix(v) {
   v.maker = m[1] === "日産" ? "ニッサン" : m[1] === "ミツビシ" ? "三菱" : m[1]; v.car_name = name;
   return v;
 }
+// データ更新日：当日の「現在庫（在庫一覧表）」と「契約データ」の両方がアップロードされた日のうち、いちばん新しい日
+const jstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+async function dataUpdates(db) {
+  const r = await db.prepare("SELECT value FROM app_settings WHERE key = 'data_updates'").first().catch(() => null);
+  return r ? JSON.parse(r.value) : { stock: ["2026-12-05", "2026-12-07"], sales: ["2026-12-05", "2026-12-06"] }; // はじめの値（これまでに取り込んだ分）
+}
+async function markUpload(db, kind) {
+  const u = await dataUpdates(db), d = jstToday();
+  u[kind] = [...new Set([...(u[kind] || []), d])].sort().slice(-14);
+  await db.prepare("INSERT INTO app_settings (key, value) VALUES ('data_updates', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now','localtime')").bind(JSON.stringify(u)).run();
+}
 function gradeCore(g) {
   let t = String(g);
   const orig = t;
@@ -546,6 +557,11 @@ export async function handleTurnover(request, env, url) {
     return json({ month: mo, snapshot: useSnap ? snap : null, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
   }
 
+  // データ更新日（ヘッダーのロゴの下に出す）
+  if (path === "/api/data-updated" && method === "GET") {
+    const u = await dataUpdates(db), both = (u.stock || []).filter((d) => (u.sales || []).includes(d)).sort();
+    return json({ date: both.length ? both[both.length - 1] : null, stock: (u.stock || []).slice(-1)[0] || null, sales: (u.sales || []).slice(-1)[0] || null });
+  }
   // 保存済みの在庫のうち、グレードに【OEM】とあるものの車名・メーカーを付け直す（数え直し用）
   if (path === "/api/inventory/oem-fix" && method === "POST") {
     const { results } = await db.prepare("SELECT rowid AS id, car_name, maker, grade FROM inv_items WHERE grade LIKE '%OEM%'").all();
@@ -607,6 +623,7 @@ export async function handleTurnover(request, env, url) {
       for (const r of recs) { const c = salesChannel(r); if (c) chCount[c]++; }
       let perf = null;
       try { perf = await syncPerformance(env); } catch (e) { perf = { ok: false, error: String(e && e.message || e) }; } // 失敗しても取り込みは成功にする
+      await markUpload(db, "sales");
       return json({ ok: true, perf, kind: "sales", linked, channels: recs.some((r) => r.customer) ? chCount : null, months: Object.fromEntries(Object.entries(byMonth).map(([k, v]) => [k, v.length])), count: recs.length });
     }
 
@@ -628,6 +645,7 @@ export async function handleTurnover(request, env, url) {
       for (const it of its) st.push(db.prepare(insS).bind(...it));
       st.push(db.prepare("INSERT INTO app_settings (key, value) VALUES ('stock_snapshot', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now','localtime')").bind(JSON.stringify({ date: snapM, filename: url.searchParams.get("filename") || "", count: its.length })));
       for (let i = 0; i < st.length; i += 200) await db.batch(st.slice(i, i + 200));
+      await markUpload(db, "stock");
       return json({ ok: true, kind: "snapshot", date: snapM, count: its.length });
     }
     if (!MONTH_RE.test(month)) return json({ error: "何月の在庫か分かりません。ファイル名に年月（例: 202610）を入れるか、「月」を選んでください" }, 400);
