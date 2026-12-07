@@ -249,7 +249,7 @@ function tvStockOf(m) {
   return n;
 }
 // 在庫が足りているか：直近3か月（完了した月）の平均販売台数＝月のペース。在庫月数＝現在庫÷ペース
-// 「販売予測 ●ヶ月」ボタンで、何か月分あれば足りているとするかを選ぶ（届かなければ不足、半分に届かなければかなり不足）
+// 「販売実績 ●ヶ月」ボタンで、何か月分あれば足りているとするかを選ぶ（届かなければ不足、半分に届かなければかなり不足）
 let tvCoverMo = 1;
 try { const v = Number(localStorage.getItem("tvCoverMo")); if ([1, 2, 3, 6].includes(v)) tvCoverMo = v; } catch {}
 function tvAvg3(m) {
@@ -708,7 +708,7 @@ $("rows").addEventListener("mouseleave", () => { clearTimeout(ledgerHoverTimer);
 addEventListener("scroll", () => { $("tvPop").style.display = "none"; }, true);
 setTimeout(tvLoadStock, 3000);
 
-// 販売予測ボタン（1・2・3・6ヶ月）
+// 販売実績ボタン（1・2・3・6ヶ月）
 function tvCoverUi() { document.querySelectorAll("#tvCover button").forEach((b) => b.classList.toggle("on", Number(b.dataset.mo) === tvCoverMo)); }
 $("tvCover").addEventListener("click", (e) => { const b = e.target.closest("button[data-mo]"); if (!b) return; tvCoverMo = Number(b.dataset.mo); try { localStorage.setItem("tvCoverMo", String(tvCoverMo)); } catch {} tvCoverUi(); drawModels(); });
 tvCoverUi();
