@@ -487,6 +487,7 @@
   .wx-red { color: #d32f2f; font-weight: 700; }
   .wx-red span, .wx-red i { font-style: normal; filter: hue-rotate(150deg) saturate(2.5); }
   .tv-min { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 16px; background: #f4f6fa; font-size: 13px; cursor: pointer; }
+  .tv-fcmo { display: inline-flex; align-items: center; gap: 0; border: 1px solid #b9c3d6; border-radius: 14px; overflow: hidden; font-size: 12px; background: #fff; } .tv-fcmo-l { padding: 2px 8px; background: #eef2f8; font-weight: 700; color: #3a4660; } .tv-fcmo button { border: 0; border-left: 1px solid #d6dce8; background: #fff; padding: 3px 9px; cursor: pointer; font-size: 12px; color: #3a4660; } .tv-fcmo button.on { background: #13234a; color: #fff; font-weight: 700; }
   .tv-oem:has(#tvOem:checked) { background: #efe9ff; border-color: #7c5cff; }
   .tv-min:has(#tvMinOn:checked) { background: #e0f4f6; border-color: #10b8c4; }
   .tv-fc { display: inline-block; padding: 1px 7px; border-radius: 10px; background: #fff3e0; color: #c25a00; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: help; }
@@ -710,6 +711,7 @@
       <button class="btn btn-sub" id="tvModelClear" style="font-size:12px;padding:4px 10px" title="しぼり込み・並べ替え・選んだ車をはじめの状態に戻します">クリア</button>
       <label class="tv-min" title="チェックを外すと全部の車を表示します"><input type="checkbox" id="tvMinOn" checked> 月初在庫 <input type="number" id="tvMinN" value="5" min="0" step="1" style="width:52px;padding:2px 4px"> 台以上のみ</label>
       <label class="tv-min tv-oem" title="ピクシスエポック→ミライース、フレアワゴン→スペーシア、eKワゴン→デイズ、BRZ→GR86 など、OEM車を元の車種と合わせて計算します"><input type="checkbox" id="tvOem"> OEMをまとめる</label>
+      <span class="tv-fcmo" id="tvCover" title="在庫が何か月分あれば足りているか。直近3か月の平均販売台数で、現在庫が何か月分もつかを計算します。選んだ月数に届かなければ「不足」、半分に届かなければ「かなり不足」"><span class="tv-fcmo-l">販売予測</span><button data-mo="1">1ヶ月</button><button data-mo="2">2ヶ月</button><button data-mo="3">3ヶ月</button><button data-mo="6">6ヶ月</button></span>
       <span class="tv-note" id="wxLegend" style="margin-left:10px"></span>
       </div>
       <div class="scroll">
@@ -1192,7 +1194,7 @@ load();
 watchProgress();
 </script>
 <script src="review.js"></script>
-<script src="turnover.js?v=1207f"></script>
+<script src="turnover.js?v=1207g"></script>
 <script src="news.js"></script>
 <script src="analysis.js?v=1204g"></script>
 <script src="seiseki.js?v=1205k"></script>

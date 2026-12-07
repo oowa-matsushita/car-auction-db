@@ -248,16 +248,26 @@ function tvStockOf(m) {
   if (i > 0) for (const x of m.name.slice(i + 1).replace(/[）)].*$/, "").replace(/を含む$/, "").split(/[、,・]/)) n += tvStock.get(x.trim()) ?? 0;
   return n;
 }
-// 月の販売ペース＝月初在庫×着地予想。在庫月数＝現在庫÷ペース。1か月未満＝不足、0.5か月未満＝かなり不足、0台でペース1台以上＝在庫切れ
-const SHORT_MID = 1, SHORT_LOW = 0.5;
+// 在庫が足りているか：直近3か月（完了した月）の平均販売台数＝月のペース。在庫月数＝現在庫÷ペース
+// 「販売予測 ●ヶ月」ボタンで、何か月分あれば足りているとするかを選ぶ（届かなければ不足、半分に届かなければかなり不足）
+let tvCoverMo = 1;
+try { const v = Number(localStorage.getItem("tvCoverMo")); if ([1, 2, 3, 6].includes(v)) tvCoverMo = v; } catch {}
+function tvAvg3(m) {
+  const pts = tvHistory && tvHistory.models && tvHistory.models[m.key] && tvHistory.models[m.key].points;
+  if (!pts) return null;
+  const cur = tvMonth || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
+  const ms = Object.keys(pts).filter((k) => k < cur).sort().slice(-3);
+  if (!ms.length) return null;
+  return ms.reduce((a, k) => a + (pts[k].sold || 0), 0) / 3;
+}
 function stockInfo(m) {
-  const n = tvStockOf(m);
-  if (n == null || !fcOn() || m.rate == null) return null;
-  const pace = m.opening * m.rate * tvForecast.factor, cover = pace > 0 ? n / pace : null;
+  const n = tvStockOf(m), pace = tvAvg3(m);
+  if (n == null || pace == null || !fcOn()) return null;
+  const cover = pace > 0 ? n / pace : null;
   let state = "", cls = "tv-dim";
   if (pace >= 1 && n === 0) { state = "在庫切れ"; cls = "st-out"; }
-  else if (cover != null && cover < SHORT_LOW) { state = "かなり不足"; cls = "st-low"; }
-  else if (cover != null && cover < SHORT_MID) { state = "不足"; cls = "st-mid"; }
+  else if (cover != null && cover < tvCoverMo / 2) { state = "かなり不足"; cls = "st-low"; }
+  else if (cover != null && cover < tvCoverMo) { state = "不足"; cls = "st-mid"; }
   else if (cover != null) state = "足りている";
   return { n, pace, cover, state, cls };
 }
@@ -292,7 +302,7 @@ function drawModels() {
     <td class="n tv-rate">${m.rate == null ? '<span class="tv-dim" style="font-size:12px;font-weight:400">月初在庫なし</span>' : pct(m.rate)}</td>
     ${fcOn() ? `<td class="n">${fcHtml(m.rate, tvForecast)}</td>` : ""}
     ${fcOn() ? (() => { const si = stockInfo(m); return si
-      ? `<td class="n">${si.n}台</td><td class="tv-st ${si.cls}" title="月の販売ペース ${si.pace.toFixed(1)}台 → 現在庫は${si.cover == null ? "—" : si.cover.toFixed(1)}か月分">${si.state}${si.cover != null && si.state !== "在庫切れ" ? `<small>${si.cover.toFixed(1)}か月</small>` : ""}</td>`
+      ? `<td class="n">${si.n}台</td><td class="tv-st ${si.cls}" title="直近3か月の平均販売 ${si.pace.toFixed(1)}台/月 → 現在庫は${si.cover == null ? "—" : si.cover.toFixed(1)}か月分">${si.state}${si.cover != null && si.state !== "在庫切れ" ? `<small>${si.cover.toFixed(1)}か月</small>` : ""}</td>`
       : '<td class="n tv-dim">—</td><td class="tv-st tv-dim">—</td>'; })() : ""}
     <td class="n">${man1(m.gross_avg)}</td>
     ${(() => { const w = weatherOf(m); return w
@@ -401,7 +411,7 @@ let tvStockAsOf = "", tvStockDrawn = false;
 let tvHistSeq = 0;
 async function loadHistory() {
   const seq = ++tvHistSeq;
-  try { const d = await (await fetch("/api/turnover/history?" + tvQs())).json(); if (seq === tvHistSeq) { tvHistory = d; if (tvSelKey) drawPanelChart(); } } catch { if (seq === tvHistSeq) tvHistory = null; }
+  try { const d = await (await fetch("/api/turnover/history?" + tvQs())).json(); if (seq === tvHistSeq) { tvHistory = d; if (tvSelKey) drawPanelChart(); drawModels(); } } catch { if (seq === tvHistSeq) tvHistory = null; }
 }
 const INK = "#172033", INK2 = "#5b6475", GRID = "#e3e8ef", BAR = "#10b8c4", GROSS = "#e0702a";
 const shortMonth = (m, first) => (first || m.endsWith("-01") ? `${m.slice(2, 4)}年` : "") + `${Number(m.slice(5))}月`;
@@ -697,3 +707,8 @@ $("rows").addEventListener("mousemove", (e) => {
 $("rows").addEventListener("mouseleave", () => { clearTimeout(ledgerHoverTimer); ledgerHoverKey = null; $("tvPop").style.display = "none"; });
 addEventListener("scroll", () => { $("tvPop").style.display = "none"; }, true);
 setTimeout(tvLoadStock, 3000);
+
+// 販売予測ボタン（1・2・3・6ヶ月）
+function tvCoverUi() { document.querySelectorAll("#tvCover button").forEach((b) => b.classList.toggle("on", Number(b.dataset.mo) === tvCoverMo)); }
+$("tvCover").addEventListener("click", (e) => { const b = e.target.closest("button[data-mo]"); if (!b) return; tvCoverMo = Number(b.dataset.mo); try { localStorage.setItem("tvCoverMo", String(tvCoverMo)); } catch {} tvCoverUi(); drawModels(); });
+tvCoverUi();
