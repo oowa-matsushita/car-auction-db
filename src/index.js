@@ -234,7 +234,7 @@ button.go:active{transform:translateY(1px)}
 </style></head><body>
 <div class="grid"></div><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
 <form class="card" method="post" action="/login">
-  <div class="brand"><svg class="logo" viewBox="30 30 670 200" role="img" aria-label="MMS INVENTORY SYSTEM"><polygon points="40,168 105,45 158,45 93,168" fill="#d9000d"/><polygon points="112,168 177,45 230,45 165,168" fill="#d9000d"/><text x="205" y="168" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-style="italic" font-size="188" textLength="485" lengthAdjust="spacingAndGlyphs" fill="#0a0a0a">MMS</text><text x="90" y="214" font-family="Arial,sans-serif" font-weight="700" font-size="30" letter-spacing="9" textLength="560" fill="#0a0a0a">MMS INVENTORY SYSTEM</text></svg></div>
+  <div class="brand"><svg class="logo" viewBox="30 30 670 200" role="img" aria-label="MMS Matsushita Motors Stock"><polygon points="40,168 105,45 158,45 93,168" fill="#d9000d"/><polygon points="112,168 177,45 230,45 165,168" fill="#d9000d"/><text x="205" y="168" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-style="italic" font-size="188" textLength="485" lengthAdjust="spacingAndGlyphs" fill="#0a0a0a">MMS</text><text x="86" y="212" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="35" textLength="590" lengthAdjust="spacing" fill="#0a0a0a">Matsushita Motors Stock</text></svg></div>
   <p class="sub">仕入れ・回転率の管理画面にログイン</p>
   <div class="f"><input id="id" name="id" placeholder="ID" autocomplete="username" autofocus required><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
   <div class="f"><input id="pw" name="pw" type="password" placeholder="パスワード" autocomplete="current-password" required><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
@@ -369,7 +369,7 @@ async function processPage(env, msg) {
 // データを書き換える操作（取り込み・編集・設定の保存・読み取りの完了）のたびに data_ver を新しくする。
 // data_ver が変わっていなければ、前に作った結果をそのまま返す（最長10分）
 const CACHE_PATHS = [/^\/api\/turnover/, /^\/api\/analysis$/, /^\/api\/carsensor$/, /^\/api\/purchases$/, /^\/api\/performance/, /^\/api\/target$/, /^\/api\/review$/];
-const CODE_VER = "2026-12-07m"; // 画面や集計の中身を変えたときは、この印も変えて、古い保存結果を使わないようにする
+const CODE_VER = "2026-12-07n"; // 画面や集計の中身を変えたときは、この印も変えて、古い保存結果を使わないようにする
 let cacheTableReady = false;
 async function bumpDataVer(db) {
   await db.prepare("INSERT INTO app_settings (key, value) VALUES ('data_ver', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(Date.now()) + Math.random().toString(36).slice(2, 6)).run();
