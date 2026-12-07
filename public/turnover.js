@@ -241,7 +241,7 @@ $("wxBtn").onclick = openWx;
 loadWx();
 
 // 現在庫と不足の判定（当月だけ）。OEMをまとめた行（「ライズ（ロッキーを含む）」）は、含まれる車種の在庫も足す
-function stockOf(m) {
+function tvStockOf(m) {
   if (!tvStock) return null;
   const i = m.name.indexOf("（"), base = i > 0 ? m.name.slice(0, i) : m.name;
   let n = tvStock.get(base) ?? tvStock.get(m.name) ?? 0;
@@ -251,7 +251,7 @@ function stockOf(m) {
 // 月の販売ペース＝月初在庫×着地予想。在庫月数＝現在庫÷ペース。1か月未満＝不足、0.5か月未満＝かなり不足、0台でペース1台以上＝在庫切れ
 const SHORT_MID = 1, SHORT_LOW = 0.5;
 function stockInfo(m) {
-  const n = stockOf(m);
+  const n = tvStockOf(m);
   if (n == null || !fcOn() || m.rate == null) return null;
   const pace = m.opening * m.rate * tvForecast.factor, cover = pace > 0 ? n / pace : null;
   let state = "", cls = "tv-dim";
@@ -264,7 +264,7 @@ function stockInfo(m) {
 function sortModels(list) {
   const { key, dir } = tvSort, sign = dir === "asc" ? 1 : -1;
   return [...list].sort((a, b) => {
-    const val = (m) => (key === "weather" ? weatherOf(m)?.score ?? null : key === "forecast" ? m.rate : key === "stock" ? stockOf(m) : key === "cover" ? (stockInfo(m) || {}).cover ?? null : m[key]);
+    const val = (m) => (key === "weather" ? weatherOf(m)?.score ?? null : key === "forecast" ? m.rate : key === "stock" ? tvStockOf(m) : key === "cover" ? (stockInfo(m) || {}).cover ?? null : m[key]);
     const va = val(a), vb = val(b);
     if (va == null && vb == null) return 0;
     if (va == null) return 1;
