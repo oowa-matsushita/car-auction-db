@@ -77,6 +77,18 @@ const skPart = (a, f) => [...a.filter((x) => !skIs4(f(x))), ...a.filter((x) => s
 const skTr = (a, i, f) => `<tr${skIs4(f(a[i])) ? ` class="w4${i === 0 || !skIs4(f(a[i - 1])) ? " w4f" : ""}"` : ""}>`;
 // 「計」の列だけ色を変える
 function skTotCol() { for (const t of document.querySelectorAll("#skBody .sk-mx")) for (const tr of t.rows) { const c = tr.cells[1]; if (c) c.classList.add("tot"); } }
+// 在庫と売れ台数の表示切り替え（色×グレード・年式×グレード共通）と、数が多いほど濃い色
+sk.cm = "both"; sk.hm = { st: 1, so: 1 };
+function skCellHtml(n, so, bold) {
+  const m = sk.cm, a = (v, mx) => Math.min(0.55, 0.08 + 0.47 * v / Math.max(1, mx));
+  const showSt = m !== "sold", showSo = m !== "stock";
+  const bg = m === "sold" ? (so ? `background:rgba(240,161,58,${a(so, sk.hm.so)})` : "") : (n ? `background:rgba(16,184,196,${a(n, sk.hm.st)})` : "");
+  const st = bold ? "font-weight:700;" : "";
+  const inner = (showSt && n ? `<b class="sk-n">${n}</b>` : "") + (showSo && so ? `<span class="sk-soldi${m === "sold" ? " only" : ""}">${m === "sold" ? so : "売" + so}</span>` : "");
+  return `<td class="${(showSt ? n : so) ? "has" : "nil"}" style="${st}${bg}">${inner}</td>`;
+}
+const skCmBar = () => `<div class="sk-cm">表示：${[["both", "在庫＋売れ"], ["stock", "在庫だけ"], ["sold", "売れだけ"]].map(([k, l]) => `<button data-cm="${k}" class="${sk.cm === k ? "on" : ""}">${l}</button>`).join("")}<span class="sk-cm-n">　色の濃さ＝台数の多さ</span></div>`;
+$("skBody").addEventListener("click", (e) => { const b = e.target.closest("[data-cm]"); if (!b) return; sk.cm = b.dataset.cm; if (sk.sel) skShow(sk.sel); });
 function skShowGrid(m) {
   sk.sel = m;
   const sd = sk.sold[$("skPeriod").value], sm = sd && sd.models[m.name] || { n: 0, colors: {}, grades: {} };
@@ -89,9 +101,10 @@ function skShowGrid(m) {
   const grades = skPart([...gmap.values()].sort((a, b) => skGc(a.grade, b.grade)), (g) => g.grade);
   const cnt = (g, c) => (g.colors.find((x) => x[0] === c) || [0, 0])[1];
   const sc = (g, c) => sm.grades[g.grade]?.colors[c] || 0;
-  const cell = (n, so) => `<td class="${n ? "has" : "nil"}">${n || ""}${so ? `<span class="sk-sold">売${so}</span>` : ""}</td>`;
+  sk.hm = { st: Math.max(1, ...grades.flatMap((g) => cols.map((c) => cnt(g, c)))), so: Math.max(1, ...grades.flatMap((g) => cols.map((c) => sc(g, c)))) };
+  const cell = (n, so) => skCellHtml(n, so, false);
   const matrix = `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
-    grades.map((g, i) => `${skTr(grades, i, (x) => x.grade)}<td>${h(g.grade)}</td>${cell(g.n, sm.grades[g.grade]?.n || 0).replace("<td", "<td style=\"font-weight:700\"")}${cols.map((c) => cell(cnt(g, c), sc(g, c))).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.n, sm.n)}${cols.map((c) => cell(stockC.get(c) || 0, soldC.get(c) || 0)).join("")}</tr></tfoot></table></div>`;
+    grades.map((g, i) => `${skTr(grades, i, (x) => x.grade)}<td>${h(g.grade)}</td>${skCellHtml(g.n, sm.grades[g.grade]?.n || 0, true)}${cols.map((c) => cell(cnt(g, c), sc(g, c))).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.n, sm.n)}${cols.map((c) => cell(stockC.get(c) || 0, soldC.get(c) || 0)).join("")}</tr></tfoot></table></div>`;
   const known = sm.n - (soldC.get("（色不明）") || 0), mx = Math.max(1, ...cols.map((c) => soldC.get(c) || 0));
   const bars = cols.filter((c) => c !== "（色不明）").slice(0, 10).map((c) => { const so = soldC.get(c) || 0, st = stockC.get(c) || 0;
     return `<tr><td style="white-space:nowrap">${h(c)}</td><td style="width:260px"><div class="sk-bar" style="width:${Math.round(so / mx * 100)}%"></div></td><td style="text-align:right"><b>${so}</b>台</td><td style="text-align:right">${known ? Math.round(so / known * 100) : 0}%</td><td style="text-align:right;white-space:nowrap">在庫 <b>${st}</b>台${so && !st ? ' <span class="sk-chip" style="background:#fde8e8;color:#b00">在庫なし</span>' : ""}</td></tr>`; }).join("");
@@ -102,7 +115,7 @@ function skShowGrid(m) {
   const list = `<div style="overflow-x:auto"><table class="sk-tb sk-ls"><thead><tr><th>仕入日</th><th>在庫番号</th><th>初年度</th><th>車名/グレード</th><th>ボディーカラー</th><th style="text-align:right">走行km</th><th style="text-align:right">予定価格</th><th>車台番号</th></tr></thead><tbody>${
     m.items.map((r) => `<tr data-sn="${h(r[1])}"><td>${h(r[0])}</td><td>${h(r[1])}</td><td>${h(r[2])}</td><td>${h(m.name)} : ${h(r[3])}${r[8] ? ' <span class="sk-chip" title="今月の仕入れ（仕入れ台帳）">仕入れ</span>' : ""}</td><td>${h(r[4])}</td><td style="text-align:right">${r[5] ?? ""}</td><td style="text-align:right">${yen(r[6])}</td><td>${h(r[7] || "")}</td></tr>`).join("")}</tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b><span style="font-size:11px;color:#667;margin-left:10px;font-weight:400">月初在庫 ${m.base}台${m.bought ? `・今月の仕入れ ${m.bought}台` : ""}</span></h3>
-    ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${matrix}</div>
+    ${soldBox}<div class="sk-sub" style="margin-top:12px">グレード × 色（大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数）</div>${skCmBar()}${matrix}</div>
     <div class="sk-card sk-pwrap"><div class="sk-sub">在庫の一覧（${m.items.length}台）</div><div class="sk-scroll">${list}</div></div>`;
   skTotCol();
 }
@@ -124,10 +137,11 @@ function skShowYear(m) {
   const rows = [...gs.entries()].map(([g, e]) => [g, e, sum(e.st), sum(e.so)]).sort((a, b) => skGc(a[0], b[0]));
   const rowsP = skPart(rows, (r) => r[0]);
   const tot = (k, y) => rows.reduce((a, r) => a + (r[1][k][y] || 0), 0);
-  const cell = (n, so, b) => `<td class="${n ? "has" : "nil"}"${b ? ' style="font-weight:700"' : ""}>${n || ""}${so ? `<span class="sk-sold">売${so}</span>` : ""}</td>`;
+  sk.hm = { st: Math.max(1, ...rows.flatMap((r) => yrs.map((y) => r[1].st[y] || 0))), so: Math.max(1, ...rows.flatMap((r) => yrs.map((y) => r[1].so[y] || 0))) };
+  const cell = (n, so, b) => skCellHtml(n, so, !!b);
   const note = !sd ? "売れた台数を読み込み中…" : sd.err ? "❌ 売上を読み込めませんでした（" + h(sd.err) + "）" : "";
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">年式（初年度登録）× グレード　大きい数字＝在庫、<span class="sk-sold" style="margin:0">売N</span>＝${h(per)}に売れた台数　${note}<br><span style="font-weight:400;color:#667">売れた車の年式は、車台番号・走行距離（±300km）で在庫・仕入れ台帳から照合。照合できないものは「不明」</span></div>
-    <div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${yrs.map((y) => `<th>${y === "不明" ? y : y + "年"}</th>`).join("")}</tr></thead><tbody>${
+    ${skCmBar()}<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${yrs.map((y) => `<th>${y === "不明" ? y : y + "年"}</th>`).join("")}</tr></thead><tbody>${
     rowsP.map((r, i) => `${skTr(rowsP, i, (x) => x[0])}<td>${h(r[0])}</td>${cell(r[2], r[3], 1)}${yrs.map((y) => cell(r[1].st[y] || 0, r[1].so[y] || 0)).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.items.length, sm.n, 1)}${yrs.map((y) => cell(tot("st", y), tot("so", y), 1)).join("")}</tr></tfoot></table></div></div>`;
   skTotCol();
 }
