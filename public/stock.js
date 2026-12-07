@@ -165,16 +165,41 @@ function skShowTurn(m) {
     <div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>在庫</th><th>売れ</th><th>月あたり</th><th>在庫月数</th><th>回転率</th></tr></thead><tbody>${
     rowsP.map((r, i) => `${skTr(rowsP, i, (x) => x.g)}<td>${h(r.g)}</td><td class="${r.st ? "has" : "nil"}">${r.st || ""}</td><td class="${r.so ? "has" : "nil"}">${r.so || ""}</td><td>${r.mo ? r.mo.toFixed(1) : ""}</td><td style="${mmCls(r)}">${mmTxt(r)}</td><td>${r.st + r.so ? Math.round(r.rt * 100) + "%" : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
+// ---- 売れた日数（仕入れから契約までの平均日数）：グレード × 色 ----
+// 仕入れ日は在庫番号から読む（Z26-1101-60 → 2026年11月1日）。短いほど早く売れた
+function skShowDays(m) {
+  sk.sel = m;
+  const sd = sk.sold[$("skPeriod").value], sm = sd && sd.models[m.name] || { n: 0, colors: {}, grades: {}, dn: 0, dsum: 0 };
+  const per = $("skPeriod").selectedOptions[0].textContent;
+  const gs = Object.entries(sm.grades).filter(([, g]) => g.d && g.d.n).map(([k, g]) => ({ grade: k, d: g.d }));
+  const colT = new Map();
+  for (const g of gs) for (const [c, [n, sum]] of Object.entries(g.d.cols)) { const t = colT.get(c) || [0, 0]; t[0] += n; t[1] += sum; colT.set(c, t); }
+  const cols = [...colT.keys()].sort((a, b) => colT.get(b)[0] - colT.get(a)[0] || skGc(a, b));
+  const grades = skPart(gs.sort((a, b) => skGc(a.grade, b.grade)), (g) => g.grade);
+  const avg = (n, sum) => sum / n;
+  const all = [...gs.map((g) => avg(g.d.n, g.d.sum)), ...[...colT.values()].map(([n, s]) => avg(n, s))];
+  const lo = Math.min(...all, 1e9), hi = Math.max(...all, 0);
+  const heat = (v) => { const t = hi > lo ? (v - lo) / (hi - lo) : 0; return `background:rgba(${Math.round(16 + 224 * t)},${Math.round(184 - 23 * t)},${Math.round(196 - 138 * t)},.28)`; };
+  const cell = (n, sum, bold) => n ? `<td style="${bold ? "font-weight:700;" : ""}${heat(avg(n, sum))}"><b class="sk-n">${Math.round(avg(n, sum))}日</b><span class="sk-soldi">${n}台</span></td>` : `<td class="nil"></td>`;
+  const body = !sd ? `<div class="sk-sub">売上を読み込み中…</div>` : sd.err ? `<div class="sk-sub">❌ 売上を読み込めませんでした（${h(sd.err)}）</div>` : !gs.length ? `<div class="sk-sub">この期間に売れた車で、仕入れ日（在庫番号）が分かるものがありません</div>`
+    : `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
+      grades.map((g, i) => `${skTr(grades, i, (x) => x.grade)}<td>${h(g.grade)}</td>${cell(g.d.n, g.d.sum, true)}${cols.map((c) => { const k = g.d.cols[c]; return k ? cell(k[0], k[1], false) : `<td class="nil"></td>`; }).join("")}</tr>`).join("")}
+      <tr class="tot"><td><b>色ごとの計</b></td>${cell(sm.dn, sm.dsum, true)}${cols.map((c) => cell(colT.get(c)[0], colT.get(c)[1], true)).join("")}</tr></tbody></table></div>`;
+  $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3>
+    <div class="sk-sub">売れた日数（仕入れ → 契約まで）　${h(per)}に売れた ${sm.n}台のうち、仕入れ日が分かる ${sm.dn || 0}台の平均<br><span style="font-weight:400;color:#667">仕入れ日は在庫番号から読んでいます（Z26-1101-60 → 2026年11月1日）。大きい数字＝平均日数、小さい字＝台数。短い（青）ほど早く売れ、長い（オレンジ）ほど時間がかかっています。在庫番号の無い売上は入りません。</span></div>${body}</div>`;
+  skTotCol();
+}
+
 // ---- 表示の切り替え：色×グレード ／ 価格変更と反響 ----
 sk.view = "grid"; sk.ph = {};
 // 初年度「R08-07」→「R8.07」（令和8年7月）
 const skFr = (t) => { const x = /^([RHS])(\d{2})-(\d{2})/.exec(t || ""); return x ? `${x[1]}${Number(x[2])}.${x[3]}` : h(t || ""); };
-const skBtns = () => { for (const [b, v] of [["skBtnGrid", "grid"], ["skBtnPrice", "price"], ["skBtnYear", "year"], ["skBtnTurn", "turn"]]) $(b).classList.toggle("on", sk.view === v); };
+const skBtns = () => { for (const [b, v] of [["skBtnGrid", "grid"], ["skBtnPrice", "price"], ["skBtnYear", "year"], ["skBtnTurn", "turn"], ["skBtnDays", "days"]]) $(b).classList.toggle("on", sk.view === v); };
 function skShow(m) {
   if (!sk.sel || sk.sel.name !== m.name) { sk.car = null; $("skPricePanel").innerHTML = ""; $("skSimilar").innerHTML = ""; }
   sk.sel = m;
   skBtns();
-  if (sk.view === "price") skShowPrice(m); else { if (sk.view === "year") skShowYear(m); else if (sk.view === "turn") skShowTurn(m); else skShowGrid(m); $("skSimilar").innerHTML = ""; }
+  if (sk.view === "price") skShowPrice(m); else { if (sk.view === "year") skShowYear(m); else if (sk.view === "turn") skShowTurn(m); else if (sk.view === "days") skShowDays(m); else skShowGrid(m); $("skSimilar").innerHTML = ""; }
   skChart(m);
 }
 // 車種を入れたら、回転率と台粗利のグラフを出す（仕入れ台帳のマウスオーバーと同じもの）
@@ -285,6 +310,7 @@ $("skBtnGrid").addEventListener("click", () => skSetView("grid"));
 $("skBtnPrice").addEventListener("click", () => skSetView("price"));
 $("skBtnYear").addEventListener("click", () => skSetView("year"));
 $("skBtnTurn").addEventListener("click", () => skSetView("turn"));
+$("skBtnDays").addEventListener("click", () => skSetView("days"));
 async function skShowPrice(m) {
   const name = m.name;
   if (!sk.ph[name]) {

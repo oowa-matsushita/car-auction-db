@@ -457,6 +457,17 @@ export async function handleTurnover(request, env, url) {
       const g = (m.grades[gr] ||= { n: 0, colors: {}, years: {} });
       g.n++; g.colors[col] = (g.colors[col] || 0) + 1;
       const yr = yearOf(r); g.years ||= {}; g.years[yr] = (g.years[yr] || 0) + 1;
+      // 売れた日数：在庫番号 Z26-1101-60 → 2026年11月1日に仕入れ。契約日までの日数
+      const sn = /^Z(\d{2})-(\d{2})(\d{2})-/.exec(String(r.stock_no || "").trim().toUpperCase().replace(/[－‐]/g, "-"));
+      if (sn && r.contract_date) {
+        const b = Date.UTC(2000 + Number(sn[1]), Number(sn[2]) - 1, Number(sn[3])), c = Date.parse(String(r.contract_date).replace(/\//g, "-").slice(0, 10));
+        const dd = Math.round((c - b) / 86400000);
+        if (Number.isFinite(dd) && dd >= 0 && dd <= 1500) {
+          m.dn = (m.dn || 0) + 1; m.dsum = (m.dsum || 0) + dd;
+          const d = (g.d ||= { n: 0, sum: 0, cols: {} }); d.n++; d.sum += dd;
+          const k = (d.cols[col] ||= [0, 0]); k[0]++; k[1] += dd;
+        }
+      }
     }
     return json({ from, total: results.length, with_color: withColor, models });
   }
