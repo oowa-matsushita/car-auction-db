@@ -16,6 +16,13 @@ const GRADE_NOISE = [
   /(?:リヤ|リア)?\d+(?:\.\d+)?\s*インチ\S*/, /\d+万引き?/, /で買った\S*/, /スズキ自販済\S*/, /自販済\S*/, /\s*相当/, /平\d+/, /(?<=\s)\d{2,3}$/, /\d(?:\.\d)?\s*点/, /社外\S*/, /TM分/, /フォグ(?:付き?|レス)?/, /喫煙車/, /高\d+/, /傷\S*/, /キズ\S*/, /デカール\S*/, /雹害\S*/, /ヒョウ害\S*/, /ヒョウガイ\S*/, /構造変更\S*/, /ウラナイデ!?/, /ウッテイイ.*$/, /売れたら\S*/, /県内販売可/,
   /\S*付(?=\s|$)/, /付(?=快適パック)/,
 ];
+// グレードに「【OEM】マツダ キャロル」とあれば、その車はマツダのキャロル（アルトのOEM車）として扱う
+export function oemFix(v) {
+  const m = String(v.grade || "").normalize("NFKC").match(/OEM[】\])）]?\s*(トヨタ|ニッサン|日産|ホンダ|マツダ|スバル|スズキ|三菱|ミツビシ|ダイハツ)\s*([^\s]+)/);
+  if (!m) return v;
+  v.maker = m[1] === "日産" ? "ニッサン" : m[1] === "ミツビシ" ? "三菱" : m[1]; v.car_name = m[2];
+  return v;
+}
 function gradeCore(g) {
   let t = String(g);
   const orig = t;
@@ -476,6 +483,7 @@ export async function handleTurnover(request, env, url) {
     // 在庫番号 Z26-0805-04 →「R08-08-05」（仕入日）
     const buyDate = (no) => { const m = /^Z(\d{2})-(\d{2})(\d{2})-/.exec(no || ""); return m ? `R${String(2000 + Number(m[1]) - 2018).padStart(2, "0")}-${m[2]}-${m[3]}` : ""; };
     // 車名が「N-VAN」でも、グレードが「e:」で始まるものは N-VAN e: として扱う
+    for (const r of [...inv, ...buy]) oemFix(r);
     for (const r of [...inv, ...buy]) { const k = modelKey(r.car_name); if ((k === "NVAN" || k === "NONE") && /^\s*e\s*[:：]/i.test(norm(r.grade))) r.car_name = k === "NVAN" ? "N-VAN e:" : "N-ONE e:"; }
     const haveStock = new Set(inv.map((r) => r.stock_no)); // 月初在庫にすでに入っている仕入れは、二重に数えない
     const items = [
@@ -572,6 +580,7 @@ export async function handleTurnover(request, env, url) {
       for (const r of rows.slice(1)) {
         const v = {}; hd.forEach((k, i) => { if (k) v[k] = clean(r[i]); });
         if (!v.stock_no && !v.chassis_no) continue;
+        oemFix(v);
         its.push(COLS.map((c) => { const x = v[c] ?? ""; if (!NUM.has(c)) return x; const n = Number(String(x).replace(/[,円km\s]/g, "")); return x === "" || !Number.isFinite(n) ? null : Math.round(n); }));
       }
       const st = [db.prepare("DELETE FROM inv_items WHERE month = 'snap'")];
@@ -591,6 +600,7 @@ export async function handleTurnover(request, env, url) {
       const v = {};
       header.forEach((k, i) => { if (k) v[k] = clean(r[i]); });
       if (!v.stock_no && !v.chassis_no) continue;
+      oemFix(v);
       items.push(COLS.map((c) => {
         const x = v[c] ?? "";
         if (!NUM.has(c)) return x;
