@@ -73,6 +73,8 @@ async function skLoadSold() {
   if (sk.sel) skShow(sk.sel);
 }
 // 4WDと書いてあるグレードは、表の下にまとめる（上＝4WD以外、下＝4WD）。行にクラスを付ける
+let skGdir = 1; // グレードの並び：1＝昇順（ABC→あいうえお）、-1＝降順。「グレード」の見出しを押すと入れ替わる
+const skGd = (a, b) => skGc(a, b) * skGdir;
 const skGc = (a, b) => String(a).normalize("NFKC").localeCompare(String(b).normalize("NFKC"), "ja", { numeric: true }); // ABC → あいうえお順
 const skIs4 = (t) => /4WD/i.test(String(t || ""));
 const skPart = (a, f) => [...a.filter((x) => !skIs4(f(x))), ...a.filter((x) => skIs4(f(x)))];
@@ -100,12 +102,12 @@ function skShowGrid(m) {
   const cols = [...all].sort((a, b) => ((soldC.get(b) || 0) - (soldC.get(a) || 0)) || ((stockC.get(b) || 0) - (stockC.get(a) || 0)));
   const gmap = new Map(m.grades.map((g) => [g.grade, g]));
   for (const k of Object.keys(sm.grades)) if (!gmap.has(k)) gmap.set(k, { grade: k, n: 0, colors: [] });
-  const grades = skPart([...gmap.values()].sort((a, b) => skGc(a.grade, b.grade)), (g) => g.grade);
+  const grades = skPart([...gmap.values()].sort((a, b) => skGd(a.grade, b.grade)), (g) => g.grade);
   const cnt = (g, c) => (g.colors.find((x) => x[0] === c) || [0, 0])[1];
   const sc = (g, c) => sm.grades[g.grade]?.colors[c] || 0;
   sk.hm = { st: Math.max(1, ...grades.flatMap((g) => cols.map((c) => cnt(g, c)))), so: Math.max(1, ...grades.flatMap((g) => cols.map((c) => sc(g, c)))) };
   const cell = (n, so) => skCellHtml(n, so, false);
-  const matrix = `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
+  const matrix = `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th class="sk-gh" data-gsort="1" title="押すと昇順・降順が入れ替わります" style="cursor:pointer">グレード${skGdir > 0 ? "▲" : "▼"}</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
     grades.map((g, i) => `${skTr(grades, i, (x) => x.grade)}<td>${h(g.grade)}</td>${skCellHtml(g.n, sm.grades[g.grade]?.n || 0, true)}${cols.map((c) => cell(cnt(g, c), sc(g, c))).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.n, sm.n)}${cols.map((c) => cell(stockC.get(c) || 0, soldC.get(c) || 0)).join("")}</tr></tfoot></table></div>`;
   const known = sm.n - (soldC.get("（色不明）") || 0), mx = Math.max(1, ...cols.map((c) => soldC.get(c) || 0));
   const bars = cols.filter((c) => c !== "（色不明）").slice(0, 10).map((c) => { const so = soldC.get(c) || 0, st = stockC.get(c) || 0;
@@ -136,14 +138,14 @@ function skShowYear(m) {
   for (const [g, o] of Object.entries(sm.grades)) for (const [y, n] of Object.entries(o.years || {})) { const e = ent(g); e.so[y] = (e.so[y] || 0) + n; }
   const yrs = [...new Set([...gs.values()].flatMap((e) => [...Object.keys(e.st), ...Object.keys(e.so)]))].sort((a, b) => era(b) - era(a));
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-  const rows = [...gs.entries()].map(([g, e]) => [g, e, sum(e.st), sum(e.so)]).sort((a, b) => skGc(a[0], b[0]));
+  const rows = [...gs.entries()].map(([g, e]) => [g, e, sum(e.st), sum(e.so)]).sort((a, b) => skGd(a[0], b[0]));
   const rowsP = skPart(rows, (r) => r[0]);
   const tot = (k, y) => rows.reduce((a, r) => a + (r[1][k][y] || 0), 0);
   sk.hm = { st: Math.max(1, ...rows.flatMap((r) => yrs.map((y) => r[1].st[y] || 0))), so: Math.max(1, ...rows.flatMap((r) => yrs.map((y) => r[1].so[y] || 0))) };
   const cell = (n, so, b) => skCellHtml(n, so, !!b);
   const note = !sd ? "売れた台数を読み込み中…" : sd.err ? "❌ 売上を読み込めませんでした（" + h(sd.err) + "）" : "";
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">年式（初年度登録）× グレード　大きい数字＝在庫、<span class="sk-soldi" style="margin:0">売N</span>＝${h(per)}に売れた台数　${note}<br><span style="font-weight:400;color:#667">売れた車の年式は、車台番号・走行距離（±300km）で在庫・仕入れ台帳から照合。照合できないものは「不明」</span></div>
-    ${skCmBar()}<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${yrs.map((y) => `<th>${y === "不明" ? y : y + "年"}</th>`).join("")}</tr></thead><tbody>${
+    ${skCmBar()}<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th class="sk-gh" data-gsort="1" title="押すと昇順・降順が入れ替わります" style="cursor:pointer">グレード${skGdir > 0 ? "▲" : "▼"}</th><th>計</th>${yrs.map((y) => `<th>${y === "不明" ? y : y + "年"}</th>`).join("")}</tr></thead><tbody>${
     rowsP.map((r, i) => `${skTr(rowsP, i, (x) => x[0])}<td>${h(r[0])}</td>${cell(r[2], r[3], 1)}${yrs.map((y) => cell(r[1].st[y] || 0, r[1].so[y] || 0)).join("")}</tr>`).join("")}</tbody><tfoot><tr><td><b>計</b></td>${cell(m.items.length, sm.n, 1)}${yrs.map((y) => cell(tot("st", y), tot("so", y), 1)).join("")}</tr></tfoot></table></div></div>`;
   skTotCol();
 }
@@ -156,13 +158,13 @@ function skShowTurn(m) {
   const gm = new Map(m.grades.map((g) => [g.grade, g.n]));
   for (const k of Object.keys(sm.grades)) if (!gm.has(k)) gm.set(k, 0);
   const rows = [...gm.entries()].map(([g, st]) => { const so = sm.grades[g]?.n || 0, mo = so / months; return { g, st, so, mo, mm: mo > 0 ? st / mo : null, rt: st + so ? so / (st + so) : 0 }; })
-    .sort((a, b) => skGc(a.g, b.g));
+    .sort((a, b) => skGd(a.g, b.g));
   const rowsP = skPart(rows, (r) => r.g);
   const body = !sd ? "売れた台数を読み込み中…" : sd.err ? "❌ 売上を読み込めませんでした（" + h(sd.err) + "）" : "";
   const mmTxt = (r) => r.mm == null ? (r.st ? "売れず" : "") : r.mm.toFixed(1) + "か月";
   const mmCls = (r) => r.mm == null ? (r.st ? "color:#c0392b;font-weight:700" : "") : r.mm > 3 ? "color:#c0392b;font-weight:700" : r.mm <= 1.5 ? "color:#1a7f37;font-weight:700" : "";
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3><div class="sk-sub">グレードごとの回転率（売れた台数の期間：${h(per)}）${body}<br><span style="font-weight:400;color:#667">在庫月数＝いまの在庫 ÷ 月あたり売れ台数（小さいほど回転が早い）／ 回転率＝売れ ÷（売れ＋在庫）</span></div>
-    <div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>在庫</th><th>売れ</th><th>月あたり</th><th>在庫月数</th><th>回転率</th></tr></thead><tbody>${
+    <div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th class="sk-gh" data-gsort="1" title="押すと昇順・降順が入れ替わります" style="cursor:pointer">グレード${skGdir > 0 ? "▲" : "▼"}</th><th>在庫</th><th>売れ</th><th>月あたり</th><th>在庫月数</th><th>回転率</th></tr></thead><tbody>${
     rowsP.map((r, i) => `${skTr(rowsP, i, (x) => x.g)}<td>${h(r.g)}</td><td class="${r.st ? "has" : "nil"}">${r.st || ""}</td><td class="${r.so ? "has" : "nil"}">${r.so || ""}</td><td>${r.mo ? r.mo.toFixed(1) : ""}</td><td style="${mmCls(r)}">${mmTxt(r)}</td><td>${r.st + r.so ? Math.round(r.rt * 100) + "%" : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 // ---- 売れた日数（仕入れから契約までの平均日数）：グレード × 色 ----
@@ -175,14 +177,14 @@ function skShowDays(m) {
   const colT = new Map();
   for (const g of gs) for (const [c, [n, sum]] of Object.entries(g.d.cols)) { const t = colT.get(c) || [0, 0]; t[0] += n; t[1] += sum; colT.set(c, t); }
   const cols = [...colT.keys()].sort((a, b) => colT.get(b)[0] - colT.get(a)[0] || skGc(a, b));
-  const grades = skPart(gs.sort((a, b) => skGc(a.grade, b.grade)), (g) => g.grade);
+  const grades = skPart(gs.sort((a, b) => skGd(a.grade, b.grade)), (g) => g.grade);
   const avg = (n, sum) => sum / n;
   const all = [...gs.map((g) => avg(g.d.n, g.d.sum)), ...[...colT.values()].map(([n, s]) => avg(n, s))];
   const lo = Math.min(...all, 1e9), hi = Math.max(...all, 0);
   const heat = (v) => { const t = hi > lo ? (v - lo) / (hi - lo) : 0; return `background:rgba(${Math.round(16 + 224 * t)},${Math.round(184 - 23 * t)},${Math.round(196 - 138 * t)},.28)`; };
   const cell = (n, sum, bold) => n ? `<td style="${bold ? "font-weight:700;" : ""}${heat(avg(n, sum))}"><b class="sk-n">${Math.round(avg(n, sum))}日</b><span class="sk-soldi">${n}台</span></td>` : `<td class="nil"></td>`;
   const body = !sd ? `<div class="sk-sub">売上を読み込み中…</div>` : sd.err ? `<div class="sk-sub">❌ 売上を読み込めませんでした（${h(sd.err)}）</div>` : !gs.length ? `<div class="sk-sub">この期間に売れた車で、仕入れ日（在庫番号）が分かるものがありません</div>`
-    : `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
+    : `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th class="sk-gh" data-gsort="1" title="押すと昇順・降順が入れ替わります" style="cursor:pointer">グレード${skGdir > 0 ? "▲" : "▼"}</th><th>計</th>${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
       grades.map((g, i) => `${skTr(grades, i, (x) => x.grade)}<td>${h(g.grade)}</td>${cell(g.d.n, g.d.sum, true)}${cols.map((c) => { const k = g.d.cols[c]; return k ? cell(k[0], k[1], false) : `<td class="nil"></td>`; }).join("")}</tr>`).join("")}
       <tr class="tot"><td><b>色ごとの計</b></td>${cell(sm.dn, sm.dsum, true)}${cols.map((c) => cell(colT.get(c)[0], colT.get(c)[1], true)).join("")}</tr></tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3>
@@ -371,3 +373,5 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".sk-search"))
 
 // ページを開き直したとき（#stock のまま）でも、すぐ読み込む
 if (!document.getElementById("tab-stock").hidden || location.hash === "#stock") loadStock();
+
+$("skBody").addEventListener("click", (e) => { if (!e.target.closest("th[data-gsort]") || !sk.sel) return; skGdir = -skGdir; skShow(sk.sel); });
