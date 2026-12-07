@@ -509,6 +509,17 @@
   .err-detail { position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; width: min(680px, 90vw); max-height: 320px; overflow: auto;
     background: #fff; color: #a00; border: 1px solid #e3b4b4; border-radius: 6px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(0,0,0,.25);
     white-space: normal; user-select: text; line-height: 1.6; }
+  /* 在庫ページの見た目の整理 */
+  #skBody .sk-card { box-shadow: 0 1px 2px rgba(19,35,74,.08), 0 4px 14px rgba(19,35,74,.06); border: 1px solid #e6ebf3; padding: 14px 18px; margin-top: 14px; }
+  #skBody .sk-card h3 { display: flex; align-items: baseline; gap: 8px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 2px solid #10b8c4; font-size: 18px; }
+  #skBody .sk-card h3 b { margin-left: 0; color: #0b6f78; font-size: 24px; font-variant-numeric: tabular-nums; }
+  #skBody .sk-sub { margin: 14px 0 8px; padding-left: 9px; border-left: 4px solid #f0a13a; line-height: 1.55; }
+  .sk-bars { max-width: 640px; } .sk-bars td { padding: 5px 12px 5px 0 !important; vertical-align: middle; } .sk-bars td:nth-child(2) { width: 46%; } .sk-bars td:last-child { text-align: left !important; padding-left: 10px !important; color: #556; white-space: nowrap; }
+  .sk-bar { height: 12px; background: linear-gradient(90deg, #f0a13a, #f5b95f); }
+  .sk-mx td:first-child, .sk-mx th:first-child { min-width: 190px; position: sticky; left: 0; background: #fff; z-index: 1; box-shadow: 1px 0 0 #e3e8f0; }
+  .sk-mx thead th { background: #13234a; color: #e8f3f6; font-weight: 600; font-size: 12.5px; padding: 8px !important; }
+  .sk-mx tbody tr:hover td { filter: brightness(.97); }
+  .sk-chart-row { margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -1201,7 +1212,7 @@ watchProgress();
 <script src="analysis.js?v=1204g"></script>
 <script src="seiseki.js?v=1205k"></script>
 <script src="position.js"></script>
-<script src="stock.js?v=1207j"></script>
+<script src="stock.js?v=1207k"></script>
 <script>fetch("/api/inventory/updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
 </body>
 </html>
