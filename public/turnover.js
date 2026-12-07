@@ -298,12 +298,13 @@ function drawModels() {
   $("tvModelRows").innerHTML = list.map((m) => `<tr data-key="${h(m.key)}" class="${m.key === tvSelKey ? "sel" : ""}">
     <td class="mname" title="${h(m.name)}">${(() => { const i = m.name.indexOf("（"); return i > 0 ? `${h(m.name.slice(0, i))}<span class="oem">${h(m.name.slice(i))}</span>` : h(m.name); })()}</td>
     <td class="n">${m.opening.toLocaleString()}台</td>
+    ${fcOn() ? (() => { const n = tvStockOf(m); return n == null ? '<td class="n tv-dim">—</td>' : `<td class="n">${n}台</td>`; })() : ""}
     <td class="n">${m.sold.toLocaleString()}台</td>
     <td class="n tv-rate">${m.rate == null ? '<span class="tv-dim" style="font-size:12px;font-weight:400">月初在庫なし</span>' : pct(m.rate)}</td>
     ${fcOn() ? `<td class="n">${fcHtml(m.rate, tvForecast)}</td>` : ""}
     ${fcOn() ? (() => { const si = stockInfo(m); return si
-      ? `<td class="n">${si.n}台</td><td class="tv-st ${si.cls}" title="直近3か月の平均販売 ${si.pace.toFixed(1)}台/月 → 現在庫は${si.cover == null ? "—" : si.cover.toFixed(1)}か月分">${si.state}${si.cover != null && si.state !== "在庫切れ" ? `<small>${si.cover.toFixed(1)}か月</small>` : ""}</td>`
-      : '<td class="n tv-dim">—</td><td class="tv-st tv-dim">—</td>'; })() : ""}
+      ? `<td class="tv-st ${si.cls}" title="直近3か月の平均販売 ${si.pace.toFixed(1)}台/月 → 現在庫は${si.cover == null ? "—" : si.cover.toFixed(1)}か月分">${si.state}${si.cover != null && si.state !== "在庫切れ" ? `<small>${si.cover.toFixed(1)}か月</small>` : ""}</td>`
+      : '<td class="tv-st tv-dim">—</td>'; })() : ""}
     <td class="n">${man1(m.gross_avg)}</td>
     ${(() => { const w = weatherOf(m); return w
       ? `<td class="tv-wx${w.label === "台風" ? " wx-red" : ""}" title="${w.label}（回転率${rateScore(m.rate)}点＋台粗利${grossScore(m.gross_avg)}点＝${w.score}点）"><span>${w.icon}</span>${w.label}</td>`
