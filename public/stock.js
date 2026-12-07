@@ -184,13 +184,13 @@ function skShowDays(m) {
   const all = [...gs.map((g) => avg(g.d.n, g.d.sum)), ...[...colT.values()].map(([n, s]) => avg(n, s))];
   const lo = Math.min(...all, 1e9), hi = Math.max(...all, 0);
   const heat = (v) => { const t = hi > lo ? (v - lo) / (hi - lo) : 0; return `background:rgba(${Math.round(16 + 224 * t)},${Math.round(184 - 23 * t)},${Math.round(196 - 138 * t)},.28)`; };
-  const cell = (n, sum, bold) => n ? `<td style="${bold ? "font-weight:700;" : ""}${heat(avg(n, sum))}"><b class="sk-n">${Math.round(avg(n, sum))}日</b><span class="sk-soldi">${n}台</span></td>` : `<td class="nil"></td>`;
+  const cell = (n, sum, bold) => n ? `<td style="${bold ? "font-weight:700;" : ""}${heat(avg(n, sum))}"><b class="sk-n" title="${Math.round(avg(n, sum))}日">${(avg(n, sum) / 30).toFixed(1)}ヶ月</b><span class="sk-soldi">${n}台</span></td>` : `<td class="nil"></td>`;
   const body = !sd ? `<div class="sk-sub">売上を読み込み中…</div>` : sd.err ? `<div class="sk-sub">❌ 売上を読み込めませんでした（${h(sd.err)}）</div>` : !gs.length ? `<div class="sk-sub">この期間に売れた車で、仕入れ日（在庫番号）が分かるものがありません</div>`
     : `<div style="overflow-x:auto"><table class="sk-tb sk-mx"><thead><tr><th>グレード</th>${skTh("計")}${cols.map((c) => `<th>${h(c)}</th>`).join("")}</tr></thead><tbody>${
       grades.map((g, i) => `${skTr(grades, i, (x) => x.grade)}<td>${h(g.grade)}</td>${cell(g.d.n, g.d.sum, true)}${cols.map((c) => { const k = g.d.cols[c]; return k ? cell(k[0], k[1], false) : `<td class="nil"></td>`; }).join("")}</tr>`).join("")}
       <tr class="tot"><td><b>色ごとの計</b></td>${cell(sm.dn, sm.dsum, true)}${cols.map((c) => cell(colT.get(c)[0], colT.get(c)[1], true)).join("")}</tr></tbody></table></div>`;
   $("skBody").innerHTML = `<div class="sk-card"><h3>${h(m.name)}<b>${m.n}台</b></h3>
-    <div class="sk-sub">売れた日数（仕入れ → 契約まで）　${h(per)}に売れた ${sm.n}台のうち、仕入れ日が分かる ${sm.dn || 0}台の平均<br><span style="font-weight:400;color:#667">仕入れ日は在庫番号から読んでいます（Z26-1101-60 → 2026年11月1日）。大きい数字＝平均日数、小さい字＝台数。短い（青）ほど早く売れ、長い（オレンジ）ほど時間がかかっています。在庫番号の無い売上は入りません。</span></div>${body}</div>`;
+    <div class="sk-sub">売れた日数（仕入れ → 契約まで）　${h(per)}に売れた ${sm.n}台のうち、仕入れ日が分かる ${sm.dn || 0}台の平均<br><span style="font-weight:400;color:#667">仕入れ日は在庫番号から読んでいます（Z26-1101-60 → 2026年11月1日）。大きい数字＝平均ヶ月数（30日＝1ヶ月、マウスを乗せると日数）、小さい字＝台数。短い（青）ほど早く売れ、長い（オレンジ）ほど時間がかかっています。在庫番号の無い売上は入りません。</span></div>${body}</div>`;
   skTotCol();
 }
 
