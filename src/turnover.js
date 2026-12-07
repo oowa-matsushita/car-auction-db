@@ -34,6 +34,7 @@ function gradeCore(g) {
   let t = String(g);
   const orig = t;
   t = t.replace(/(\S)(4WD)/gi, "$1 $2").replace(/(\d)WD/gi, "$1WD");
+  t = t.replace(/(?<![A-Za-z])AIR(?![A-Za-z])/gi, "エアー"); // 英字とカタカナの表記ゆれ（AIR＝エアー）
   for (const re of GRADE_NOISE) t = t.replace(re, " ");
   t = t.replace(/[?？]/g, " ").replace(/\s+/g, " ").trim().replace(/[・\-]$/, "").trim();
   return t || orig;
