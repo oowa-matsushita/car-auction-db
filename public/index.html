@@ -521,8 +521,15 @@
   .sk-mx thead th { background: #13234a; color: #e8f3f6; font-weight: 600; font-size: 12.5px; padding: 8px !important; }
   .sk-mx tbody tr:hover td { filter: brightness(.97); }
   .sk-chart-row { margin-bottom: 4px; }
-  .sk-gauge { margin-top: 8px; } .sk-gauge td { text-align: left !important; font-size: 12px; vertical-align: top; } .sk-gauge th { text-align: left !important; }
-  .sk-gc { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 12px; white-space: nowrap; } .sk-gc-hi { background: #ffe9d1; color: #b8530a; } .sk-gc-mid { background: #eceff4; color: #445; } .sk-gc-lo { background: #dcebfa; color: #1b5a99; }
+  .sk-gwrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+  .sk-gcard { background: #fff; border: 1px solid #dfe5ee; border-radius: 8px; padding: 8px 10px; }
+  .sk-gq { font-size: 13px; font-weight: 800; color: #13234a; } .sk-gq span { font-size: 10.5px; font-weight: 400; color: #778; margin-left: 6px; }
+  .sk-gv { display: inline-block; margin: 5px 0 3px; padding: 3px 10px; border-radius: 12px; font-size: 14px; font-weight: 800; }
+  .sk-gc-hi { background: #ffe9d1; color: #b8530a; } .sk-gc-mid { background: #eceff4; color: #445; } .sk-gc-lo { background: #dcebfa; color: #1b5a99; }
+  .sk-gm { font-size: 13px; color: #13234a; } .sk-gm b { font-size: 17px; } .sk-gsub { font-size: 11px; color: #667; line-height: 1.5; margin-top: 2px; }
+  .sk-gb { position: relative; height: 6px; background: linear-gradient(90deg, #dcebfa, #eceff4 50%, #ffe9d1); border-radius: 3px; margin-top: 7px; } .sk-gb i { position: absolute; top: -3px; width: 4px; height: 12px; background: #13234a; border-radius: 2px; transform: translateX(-2px); }
+  .sk-gbs { display: flex; justify-content: space-between; font-size: 9.5px; color: #99a; }
+  .sk-gsum { margin: 6px 0 4px; font-size: 13px; color: #13234a; background: #f1f6f9; border-left: 4px solid #10b8c4; padding: 5px 10px; border-radius: 0 6px 6px 0; } .sk-gsum b { font-size: 14px; }
 </style>
 </head>
 <body>
@@ -1215,7 +1222,7 @@ watchProgress();
 <script src="analysis.js?v=1204g"></script>
 <script src="seiseki.js?v=1205k"></script>
 <script src="position.js"></script>
-<script src="stock.js?v=1209a"></script>
+<script src="stock.js?v=1209b"></script>
 <script>fetch("/api/inventory/updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
 </body>
 </html>
