@@ -12,7 +12,7 @@ async function loadStock() {
 }
 async function skLoad() {
   sk.loading = true; $("skInfo").textContent = "読み込み中…";
-  try { const res = await fetch("/api/inventory/stock?push=1"); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.data = d; }
+  try { const res = await fetch("/api/inventory/stock?push=1"); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); skGroupStockColors(d); sk.data = d; }
   catch (e) { $("skInfo").textContent = "❌ 読み込めませんでした（" + e.message + "）"; sk.loading = false; return; }
   sk.loading = false; skInfo(); skMakers(); $("skQ").focus(); skLoadSold();
 }
@@ -67,7 +67,7 @@ sk.sold = {};
 async function skLoadSold() {
   const per = $("skPeriod").value, from = skFrom(Number(per));
   if (!sk.sold[per]) {
-    try { const res = await fetch("/api/inventory/sold?from=" + from); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); sk.sold[per] = d; }
+    try { const res = await fetch("/api/inventory/sold?from=" + from); const d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); skGroupSoldColors(d); sk.sold[per] = d; }
     catch (e) { sk.sold[per] = { models: {}, total: 0, with_color: 0, from, err: e.message }; }
   }
   if (sk.sel) skShow(sk.sel);
@@ -285,6 +285,11 @@ sk.sim = { pref: "shizuoka", ydiff: 1, kmw: "auto", gradeOnly: false, norepair: 
 // 色の系統（カーセンサーの色名も、この車の色名も、同じ系統にまとめる）
 const SK_COLORS = [["白", ["白", "ホワイト", "パール"]], ["黒", ["黒", "ブラック"]], ["グレー・シルバー", ["灰", "グレー", "ガンメタ", "銀", "シルバー", "チタン"]], ["赤", ["赤", "レッド", "ワイン", "ボルドー", "マルーン"]], ["青", ["青", "ブルー", "紺", "ネイビー", "水色", "ターコイズ"]], ["緑", ["緑", "グリーン", "カーキ"]], ["黄", ["黄", "イエロー"]], ["茶・ベージュ", ["茶", "ブラウン", "ベージュ", "ゴールド", "金", "アイボリー", "クリーム", "ブロンズ"]], ["オレンジ", ["橙", "オレンジ"]], ["紫・ピンク", ["紫", "パープル", "ムラサキ", "ピンク"]]];
 const skColorGroup = (c) => { const t = String(c || "").normalize("NFKC").toUpperCase().replace(/ツートン|ツートーン|2トーン/g, ""); for (const [g, ks] of SK_COLORS) if (ks.some((k) => t.includes(k.toUpperCase()))) return g; return t ? "その他" : "不明"; };
+// 色は「白系」「黒系」…にまとめて数える（パール・ホワイトは白系）
+const skCg = (c) => { if (!c || /^[（(]/.test(c)) return c; const g = skColorGroup(c); return g === "その他" || g === "不明" ? g : g + "系"; };
+const skMergeObj = (o, f) => { const r = {}; for (const [k, v] of Object.entries(o || {})) { const g = skCg(k); r[g] = f(r[g], v); } return r; };
+function skGroupStockColors(d) { for (const m of d.models || []) for (const g of m.grades || []) { const mp = new Map(); for (const [c, n] of g.colors || []) { const k = skCg(c); mp.set(k, (mp.get(k) || 0) + n); } g.colors = [...mp].sort((a, b) => b[1] - a[1]); } }
+function skGroupSoldColors(d) { for (const sm of Object.values(d.models || {})) { sm.colors = skMergeObj(sm.colors, (a, v) => (a || 0) + v); for (const g of Object.values(sm.grades || {})) { g.colors = skMergeObj(g.colors, (a, v) => (a || 0) + v); if (g.d && g.d.cols) g.d.cols = skMergeObj(g.d.cols, (a, v) => a ? [a[0] + v[0], a[1] + v[1]] : [v[0], v[1]]); } } }
 function skSimilar(r) {
   const m = sk.sel, box = $("skSimilar"); if (!m || !r) return;
   const fr = /^R(\d{2})/.exec(r[2] || ""), year = fr ? 2018 + Number(fr[1]) : null, km = Number(r[5]) || 0;
