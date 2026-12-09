@@ -208,6 +208,34 @@ function skShow(m) {
 }
 // 車種を入れたら、回転率と台粗利のグラフを出す（仕入れ台帳のマウスオーバーと同じもの）
 // 東海4県の掲載数と落品数（カーセンサーの全掲載クロール＋サイトマップの差分から）
+// 東海4県の掲載数・落品数・新規掲載が「多いのか少ないのか」を、主要車種との比べで出す
+function skPsGauge(d, m, own, all) {
+  const nk = (x) => String(x || "").normalize("NFKC").replace(/\s/g, "");
+  const B = (d.bench || []).filter((b) => nk(b.m) !== nk(m.name)).map((b) => ({ live: b.live, rate: b.live + b.rem7 ? b.rem7 / (b.live + b.rem7) : 0 }));
+  const lab = (rank, n, hi, lo) => { const p = rank / n; return p <= 0.34 ? ["hi", hi] : p >= 0.67 ? ["lo", lo] : ["mid", "ふつう"]; };
+  const chip = (l) => `<b class="sk-gc sk-gc-${l[0]}">${l[1]}</b>`;
+  const rows = [];
+  const n = B.length + 1;
+  if (own.live + own.rem7 > 0) {
+    const rate = own.rem7 / (own.live + own.rem7), rateAll = all.rem7 / Math.max(1, all.live + all.rem7);
+    const rk = B.filter((b) => b.rate > rate).length + 1;
+    rows.push(`<tr><td>落品率</td><td>${(rate * 100).toFixed(1)}%　<span class="sk-sm">全車種 ${(rateAll * 100).toFixed(1)}% → 指数 ${rateAll ? Math.round(rate / rateAll * 100) : "―"}</span></td><td>${rk}位／${n}車種</td><td>${chip(lab(rk, n, "多い（よく売れている）", "少ない（動きが鈍い）"))}</td></tr>`);
+    const rk2 = B.filter((b) => b.live > own.live).length + 1;
+    rows.push(`<tr><td>掲載数</td><td>${own.live.toLocaleString()}台　<span class="sk-sm">全車種の ${(own.live / Math.max(1, all.live) * 100).toFixed(1)}%</span></td><td>${rk2}位／${n}車種</td><td>${chip(lab(rk2, n, "多い（競合が多い）", "少ない（競合が少ない）"))}</td></tr>`);
+  }
+  const A = d.arrivals, days = A && A.mine ? Object.keys(A.all).sort() : [];
+  if (days.length) {
+    const sm = days.reduce((a, k) => a + (A.mine[k] || 0), 0), sa = days.reduce((a, k) => a + A.all[k], 0), shareNew = sm / Math.max(1, sa), shareLive = own.live / Math.max(1, all.live);
+    const ratio = shareLive ? shareNew / shareLive : null;
+    let trend = ratio == null ? "―" : ratio >= 1.15 ? ["hi", "増えている"] : ratio <= 0.85 ? ["lo", "減っている"] : ["mid", "ふつう"];
+    if (Array.isArray(trend)) trend = chip(trend);
+    const md = (k) => Number(k.slice(5, 7)) + "/" + Number(k.slice(8));
+    let note = `<span class="sk-sm">${md(days[0])}〜${md(days[days.length - 1])}の新規掲載 ${sm}台（全車種の ${(shareNew * 100).toFixed(1)}%）。掲載シェア ${(shareLive * 100).toFixed(1)}% と比べて ${ratio ? "×" + ratio.toFixed(2) : "―"}</span>`;
+    if (days.length >= 6) { const r3 = days.slice(-3).reduce((a, k) => a + (A.mine[k] || 0), 0), p3 = days.slice(-6, -3).reduce((a, k) => a + (A.mine[k] || 0), 0); note += `<br><span class="sk-sm">直近3日 ${r3}台 ／ その前3日 ${p3}台</span>`; }
+    rows.push(`<tr><td>仕入れ<i>新規掲載</i></td><td>${note}</td><td></td><td>${trend}</td></tr>`);
+  }
+  return rows.length ? `<table class="sk-ps-t sk-gauge"><thead><tr><th>指標</th><th></th><th>順位</th><th>判定</th></tr></thead><tbody>${rows.join("")}</tbody></table>` : "";
+}
 async function skPrefStats(m) {
   const box = $("skPs"); if (!box) return;
   try {
@@ -221,6 +249,7 @@ async function skPrefStats(m) {
     const mine = d.mine || Object.fromEntries(d.prefs.map((p) => [p, { live: 0, rem7: 0 }]));
     const nat = d.nation && d.nation[0];
     box.innerHTML = `<div class="sk-wx-t">${h(m.name)}の東海4県の掲載数と落品数</div><table class="sk-ps-t"><thead><tr><th></th><th>掲載</th><th>落品<i>7日</i></th><th>落品率</th></tr></thead><tbody>${d.prefs.map((p) => row(N[p], mine[p])).join("")}</tbody><tfoot>${row("東海計", tot(mine))}</tfoot></table>
+      ${skPsGauge(d, m, tot(mine), tot(d.all))}
       <div class="sk-sm">落品率＝落品÷（掲載＋落品）。落品はカーセンサーの掲載から消えた台数（直近7日）。静岡・神奈川・岐阜は取り込み直後のため、落品は明日以降の更新から増えていきます。${nat ? `全国は ${nat.day.slice(5)} 時点で掲載 ${f(nat.total)}台、この日の落品 ${f(nat.gone)}台。` : ""}</div>`;
   } catch (e) { box.textContent = "❌ 集計できませんでした（" + e.message + "）"; }
 }
