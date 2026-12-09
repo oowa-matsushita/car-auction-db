@@ -255,6 +255,7 @@ export function modelName(name, oem = false) {
   let s = String(name ?? "").normalize("NFKC").split(/[▼■●★☆◇◆※□△▲]/)[0];
   s = s.replace(/[−‐–—_]/g, "-").replace(/ムーブ/g, "ムーヴ").replace(/エブリィ/g, "エブリイ").replace(/アクティー/g, "アクティ")
     .replace(/アウトランダ(?!ー)/g, "アウトランダー").replace(/クラウンクロスオバ/g, "クラウンクロスオーバー").replace(/^NT100\s*クリッパー/, "クリッパートラック").replace(/^NV100\s*/, "")
+    .replace(/\s*\d{1,2}\/\d{1,2}\s*来店\S*/g, "") // 「11/5来店(孝)」は補記（車名ではない）
     .replace(/\s+/g, " ").trim();
   for (let p = true; p;) { const t = s.replace(/\s*[(（][^()（）]*[)）]\s*$/, "").trim(); p = t !== s && t.length > 0; s = t; } // 後ろの（新型）などを外す
   s = s.replace(/\s+[2-6](?:D|W|V|T|HB|BD)$/i, "").trim(); // 後ろのドア形状（5W・5D・4Wなど）は車種名ではない

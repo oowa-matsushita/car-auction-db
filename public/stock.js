@@ -236,10 +236,10 @@ async function skPrefStats(m) {
     const tot = (o) => ({ live: sum(o, "live"), rem7: sum(o, "rem7") });
     const mine = d.mine || Object.fromEntries(d.prefs.map((p) => [p, { live: 0, rem7: 0 }]));
     const nat = d.nation && d.nation[0];
-    box.innerHTML = `<div class="sk-wx-t">${h(m.name)}の東海4県の掲載数と落品数</div><table class="sk-ps-t"><thead><tr><th></th><th>掲載</th><th>落品<i>7日</i></th><th>落品率</th></tr></thead><tbody>${d.prefs.map((p) => row(N[p], mine[p])).join("")}</tbody><tfoot>${row("東海計", tot(mine))}</tfoot></table>
+    box.innerHTML = `<details class="sk-fold"><summary>${h(m.name)}の東海4県の掲載数と落品数</summary><table class="sk-ps-t"><thead><tr><th></th><th>掲載</th><th>落品<i>7日</i></th><th>落品率</th></tr></thead><tbody>${d.prefs.map((p) => row(N[p], mine[p])).join("")}</tbody><tfoot>${row("東海計", tot(mine))}</tfoot></table>
       ${skPsGauge(d)}
       <button type="button" class="sk-q" onclick="this.nextElementSibling.classList.toggle('on')" title="数字の見かた">？ 数字の見かた</button>
-      <div class="sk-sm sk-qn">落品率＝落品÷（掲載＋落品）。落品はカーセンサーの掲載から消えた台数（直近7日）。静岡・神奈川・岐阜は取り込み直後のため、落品は明日以降の更新から増えていきます。${nat ? `全国は ${nat.day.slice(5)} 時点で掲載 ${f(nat.total)}台、この日の落品 ${f(nat.gone)}台。` : ""}</div>`;
+      <div class="sk-sm sk-qn">落品率＝落品÷（掲載＋落品）。落品はカーセンサーの掲載から消えた台数（直近7日）。静岡・神奈川・岐阜は取り込み直後のため、落品は明日以降の更新から増えていきます。${nat ? `全国は ${nat.day.slice(5)} 時点で掲載 ${f(nat.total)}台、この日の落品 ${f(nat.gone)}台。` : ""}</div></details>`;
   } catch (e) { box.textContent = "❌ 集計できませんでした（" + e.message + "）"; }
 }
 async function skChart(m) {
