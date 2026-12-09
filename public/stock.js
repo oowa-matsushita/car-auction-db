@@ -213,7 +213,7 @@ function skPsGauge(d) {
   const g = d.gauge; if (!g) return "";
   const days = g.trend.days, md = (n) => { const x = new Date(Date.now() + 9 * 36e5 - n * 864e5); return (x.getUTCMonth() + 1) + "/" + x.getUTCDate(); };
   const pos = (rank, n) => Math.round((1 - (rank - 0.5) / n) * 100); // 上位ほど右
-  const bar = (rank, n) => `<div class="sk-gb"><i style="left:${pos(rank, n)}%"></i></div>`;
+  const bar = () => "";
   const W = { hi: ["sk-gc-hi", "よく売れている"], mid: ["sk-gc-mid", "ふつう"], lo: ["sk-gc-lo", "売れ行きが鈍い"] }[g.sell.pos];
   const R = { hi: ["sk-gc-hi", "競合が多い"], mid: ["sk-gc-mid", "ふつう"], lo: ["sk-gc-lo", "競合が少ない"] }[g.rivals.pos];
   const T = days < 1 ? ["sk-gc-mid", "集計中"] : { hi: ["sk-gc-hi", "競合が仕入れを増やしている"], mid: ["sk-gc-mid", "ふつう"], lo: ["sk-gc-lo", "仕入れは減っている"] }[g.trend.pos];
