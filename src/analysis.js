@@ -316,7 +316,9 @@ export async function handleAnalysis(request, env, url) {
     const curDays = daysOfMonth(cur), lyDays = daysOfMonth(lyMonth).filter((d) => !closed(d));
     const done = curDays.filter((d) => d <= through && !closed(d)), rest = curDays.filter((d) => d > through && !closed(d));
     const closedDays = curDays.filter(closed);
-    const calc = (by, prior, shopRef) => {
+    // 個人の予想：昨年の同じ人の実績（曜日合わせ）に、今月ここまでの昨年比（f）をかけて残りを出す。
+    // 昨年いなかった（または少ない）人は、昨年の実績が使えないので、昨年の実績が十分ある既存メンバー全員の「残り÷ここまでの台数」（rr）に合わせて、残りを出す
+    const calc = (by, prior, rr) => {
       const avg = { off: 0, wk: 0 }, cn = { off: 0, wk: 0 };
       for (const d of lyDays) { const t = isOffDay(d) ? "off" : "wk"; avg[t] += by[d] || 0; cn[t]++; }
       for (const t of ["off", "wk"]) avg[t] = cn[t] ? avg[t] / cn[t] : 0;
@@ -326,21 +328,19 @@ export async function handleAnalysis(request, env, url) {
       const f = prior == null ? Math.min(1.6, Math.max(0.6, (A + 12) / (B + 12))) : Math.min(1.8, Math.max(0.5, (A + prior * 4) / (B + 4)));
       const lyTot = Object.entries(by).filter(([d]) => d.slice(0, 7) === lyMonth).reduce((q, [, v]) => q + v, 0);
       let est = f * R;
-      if (prior != null) {
-        // 個人：昨年の実績が少ない人（新しい担当者など）は、今月ここまでのペース（土日祝の重みつき）をまぜて予想する
-        const ratio = avg.wk ? avg.off / avg.wk : 1.8, wt = (d) => (isOffDay(d) ? ratio : 1);
-        const wDone = done.reduce((q, d) => q + wt(d), 0), wRest = rest.reduce((q, d) => q + wt(d), 0);
-        // 昨年いなかった人：今月ここまでの台数を、店全体の昨年の「同じ日々」に対する割合とみなし、店の昨年の残りの日の実績（曜日合わせ）にあてはめる
-        const pace = shopRef && shopRef.ly_done > 0 ? A / shopRef.ly_done * shopRef.ly_rest : (wDone ? A / wDone * wRest : 0), w = Math.min(1, lyTot / 15);
-        est = w * f * R + (1 - w) * pace;
-      }
-      return { actual: A, ly_done: Math.round(B * 10) / 10, ly_rest: Math.round(R * 10) / 10, ly_total: lyTot, factor: Math.round(f * 100) / 100, forecast: Math.round(A + est) };
+      if (prior != null && rr != null) { const w = Math.min(1, lyTot / 15); est = w * f * R + (1 - w) * A * rr; }
+      return { actual: A, ly_done: Math.round(B * 10) / 10, ly_rest: Math.round(R * 10) / 10, ly_total: lyTot, factor: Math.round(f * 100) / 100, forecast: Math.round(A + est), est_raw: f * R };
     };
     const byLy = (m) => (src) => Object.fromEntries(Object.entries(src).filter(([d]) => d.slice(0, 7) === m));
     const shop = calc({ ...byLy(lyMonth)(tot), ...byLy(cur)(tot) });
-    const staff = {};
-    for (const [k, by] of Object.entries(per)) if (Object.keys(by).some((d) => d.slice(0, 7) === cur)) staff[k] = calc({ ...byLy(lyMonth)(by), ...byLy(cur)(by) }, shop.factor, shop);
-    return json({ month: cur, through, ly_month: lyMonth, closed: closedDays, rest_days: rest.length, shop, staff });
+    const staff = {}, cur1 = {};
+    for (const [k, by] of Object.entries(per)) if (Object.keys(by).some((d) => d.slice(0, 7) === cur)) cur1[k] = calc({ ...byLy(lyMonth)(by), ...byLy(cur)(by) }, shop.factor, null);
+    // 既存メンバー（昨年15台以上）全員の「残りの予想 ÷ ここまでの台数」
+    const ref = Object.values(cur1).filter((x) => x.ly_total >= 15 && x.actual > 0);
+    const rr = ref.length ? ref.reduce((q, x) => q + x.est_raw, 0) / ref.reduce((q, x) => q + x.actual, 0) : null;
+    for (const [k, by] of Object.entries(per)) if (cur1[k]) { const x = calc({ ...byLy(lyMonth)(by), ...byLy(cur)(by) }, shop.factor, rr); delete x.est_raw; staff[k] = x; }
+    delete shop.est_raw;
+    return json({ month: cur, through, ly_month: lyMonth, closed: closedDays, rest_days: rest.length, shop, staff, new_member_ratio: rr == null ? null : Math.round(rr * 100) / 100 });
   }
 
   // 今月の小売台数の目標（月ごとに保存。みんなで共通）と、その月の日ごとの小売台数
