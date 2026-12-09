@@ -1,6 +1,6 @@
 "use strict";
 // ---------- 成績：営業（担当者）ごとの販売台数（小売のみ） ----------
-const sj = { data: null, seq: 0, open: null };
+const sj = { data: null, seq: 0, open: null, view: (() => { try { return localStorage.getItem("sjView") || "card"; } catch { return "card"; } })(), budgets: {}, bMonth: "" };
 const sjT = { pastMonth: null, allMonths: null };
 let sjFcP = null; // 営業ごとに使う着地予想（切替に合わせる）
 let sjFc = null; // 着地予想（昨年の曜日合わせ＋直近の加減）
@@ -60,6 +60,18 @@ function drawSeiseki() {
   // 同じ台数の人は同じ順位・同じメダル（1位が2人なら次は3位）
   const rankOf = (a) => 1 + list.filter((x) => x.n > a.n).length;
   const medal = (a) => { const r = rankOf(a); return r === 1 ? "🥇 " : r === 2 ? "🥈 " : r === 3 ? "🥉 " : ""; };
+  if (sj.view === "table") {
+    const bm = cm;
+    if (sj.bMonth !== bm) { sj.bMonth = bm; fetch("/api/staff-budget?month=" + bm).then((r) => r.json()).then((j) => { sj.budgets = j.budgets || {}; if (sj.view === "table") drawSeiseki(); }).catch(() => {}); }
+    const bud = (st) => sj.budgets[st];
+    const totB = list.reduce((s, a) => s + (Number(bud(a.staff)) || 0), 0), totL = landOf ? list.reduce((s, a) => s + landOf(a.staff).land, 0) : null;
+    const diff = (land, b) => b == null || b === "" ? "—" : `<b style="color:${land - b >= 0 ? "#1a7f37" : "#c0392b"}">${land - b >= 0 ? "+" : ""}${land - b}台</b>`;
+    body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-tscroll"><table class="sj-tbl"><thead><tr><th>順位</th><th style="text-align:left">営業</th><th>販売台数</th>${landOf ? `<th>${Number(cm.slice(5))}月ここまで</th><th>着地予想</th>` : ""}<th>${Number(cm.slice(5))}月 台数予算</th>${landOf ? "<th>予算との差<br><span>（着地予想−予算）</span></th><th>予算達成見込み</th>" : ""}</tr></thead><tbody>${
+      list.map((a) => { const L = landOf ? landOf(a.staff) : null, b = bud(a.staff);
+        return `<tr><td>${rankOf(a)}</td><td style="text-align:left;font-weight:700">${medal(a)}${h(a.name)}</td><td><b>${a.n}</b></td>${L ? `<td>${L.n}</td><td><b>${L.land}</b></td>` : ""}<td><input class="sj-bin" type="number" min="0" inputmode="numeric" data-staff="${h(a.staff)}" value="${b ?? ""}" placeholder="—">台</td>${L ? `<td>${diff(L.land, b)}</td><td>${b ? Math.round(L.land / b * 100) + "%" : "—"}</td>` : ""}</tr>`; }).join("")
+    }</tbody><tfoot><tr><td></td><td style="text-align:left">合計</td><td>${total}</td>${landOf ? `<td>${list.reduce((s, a) => s + landOf(a.staff).n, 0)}</td><td>${totL}</td>` : ""}<td>${totB || "—"}</td>${landOf ? `<td>${totB ? diff(totL, totB) : "—"}</td><td>${totB ? Math.round(totL / totB * 100) + "%" : "—"}</td>` : ""}</tr></tfoot></table></div><div class="sj-tnote">台数予算は、数字を入れて他をタッチすると保存されます（月ごと・みんなで共通）。着地予想は、昨年の実績に合わせた今月の見込みです。</div>`;
+    return;
+  }
   body.innerHTML = `<div class="sj-total">合計 <b>${total}台</b>（${list.length}人）</div><div class="sj-grid">${
     list.map((a, i) => `<div class="sj-person"><div class="sj-ph"><span class="sj-nm">${medal(a)}${h(a.name)}</span><span class="sj-n"><b>${a.n}</b>台</span></div>${landOf ? (() => { const L = landOf(a.staff); return `<div class="sj-land">${Number(cm.slice(5))}月 ここまで <b>${L.n}台</b> → 着地予想 <b>${L.land}台</b></div>`; })() : ""}${sjChart(a.staff, landOf ? landOf(a.staff).land : null, use.length === 1 ? use[0] : d.months[0])}</div>`).join("")}</div>`;
 }
@@ -180,3 +192,13 @@ function bindTg() {
   $("anTgIn").addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
 }
 
+
+// 表示切替（カード／表）と、台数予算の入力
+function sjSetView(v) { sj.view = v; try { localStorage.setItem("sjView", v); } catch {} document.querySelectorAll("#sjViewBtns button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); sj.open = null; if (sj.data) drawSeiseki(); }
+document.querySelectorAll("#sjViewBtns button").forEach((b) => b.addEventListener("click", () => sjSetView(b.dataset.v)));
+document.querySelectorAll("#sjViewBtns button").forEach((b) => b.classList.toggle("on", b.dataset.v === sj.view));
+$("sjBody").addEventListener("change", (e) => {
+  const el = e.target.closest(".sj-bin"); if (!el) return;
+  const staff = el.dataset.staff, val = el.value.trim();
+  fetch("/api/staff-budget", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ month: sj.bMonth, staff, n: val }) }).then((r) => r.json()).then((j) => { if (j.budgets) { sj.budgets = j.budgets; drawSeiseki(); } }).catch(() => {});
+});

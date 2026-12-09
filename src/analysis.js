@@ -343,6 +343,22 @@ export async function handleAnalysis(request, env, url) {
     return json({ month: cur, through, ly_month: lyMonth, closed: closedDays, rest_days: rest.length, shop, staff, new_member_ratio: rr == null ? null : Math.round(rr * 100) / 100 });
   }
 
+  // 営業ごとの台数予算（月ごとに保存。成績タブの表で入力）
+  if (path === "/api/staff-budget") {
+    await db.prepare("CREATE TABLE IF NOT EXISTS app_settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT DEFAULT (datetime('now','localtime')) )").run();
+    const mm = (x) => (/^\d{4}-\d{2}$/.test(x || "") ? x : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7));
+    if (method === "PUT") {
+      const b = await request.json().catch(() => ({})), m = mm(b.month), st = String(b.staff || "").trim();
+      if (!st) return json({ error: "営業の名前がありません" }, 400);
+      const r = await db.prepare("SELECT value FROM app_settings WHERE key = ?").bind("staff_budget:" + m).first(), cur = r ? JSON.parse(r.value) : {};
+      if (b.n === "" || b.n == null) delete cur[st]; else { const n = Number(b.n); if (!(n >= 0)) return json({ error: "台数を入れてください" }, 400); cur[st] = Math.round(n); }
+      await db.prepare("INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now','localtime')").bind("staff_budget:" + m, JSON.stringify(cur)).run();
+      return json({ ok: true, budgets: cur });
+    }
+    const m = mm(url.searchParams.get("month")), r = await db.prepare("SELECT value FROM app_settings WHERE key = ?").bind("staff_budget:" + m).first();
+    return json({ month: m, budgets: r ? JSON.parse(r.value) : {} });
+  }
+
   // 今月の小売台数の目標（月ごとに保存。みんなで共通）と、その月の日ごとの小売台数
   if (path === "/api/target") {
     const month = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);

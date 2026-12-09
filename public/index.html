@@ -216,6 +216,9 @@
   .adv-col.grow { background: #effaf2; border: 1px solid #b9e3c5; } .adv-col.grow h4 { color: #1f7a3a; }
   .adv-col.slow { background: #fff4f1; border: 1px solid #f3c4b6; } .adv-col.slow h4 { color: #b23b1e; }
   .adv-col.upc { background: #f4f1ff; border: 1px solid #d3c8ff; } .adv-col.upc h4 { color: #5b3fd6; }
+  .sj-vb { margin-left: 6px; display: inline-flex; } .sj-vb button { border: 1px solid #b9c6d6; background: #fff; color: #13234a; font-size: 12px; padding: 3px 12px; cursor: pointer; } .sj-vb button:first-child { border-radius: 6px 0 0 6px; } .sj-vb button:last-child { border-radius: 0 6px 6px 0; border-left: 0; } .sj-vb button.on { background: #13234a; color: #fff; }
+  .sj-tscroll { overflow-x: auto; } .sj-tbl { border-collapse: collapse; background: #fff; font-size: 13px; min-width: 620px; width: 100%; } .sj-tbl th, .sj-tbl td { padding: 6px 10px; border-bottom: 1px solid #e6ebf2; text-align: right; white-space: nowrap; } .sj-tbl th { background: #eef2f8; color: #13234a; font-size: 12px; } .sj-tbl th span { font-weight: 400; font-size: 10px; color: #667; } .sj-tbl tfoot td { font-weight: 800; border-top: 2px solid #13234a; background: #f7f9fc; }
+  .sj-bin { width: 64px; text-align: right; font-size: 13px; padding: 2px 4px; border: 1px solid #b9c6d6; border-radius: 5px; } .sj-tnote { font-size: 11px; color: #778; margin-top: 6px; }
   .sj-total { font-size: 13px; color: #556; margin: 0 0 8px; } .sj-total b { font-size: 18px; color: #13234a; }
   .sj-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .sj-person { background: #fff; border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(20,35,74,.1); min-width: 0; }
@@ -621,7 +624,7 @@
   <div class="nw-body" id="sjWrap">
     <div id="sjTgBox"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><b style="font-size:12px;color:#667">数える販売</b><select id="sjTgCh"><option value="retail">小売のみ</option><option value="all">小売＋業販</option></select></div><div class="an-card tg" id="anTarget"><h3>🎯 今月の小売目標</h3><div class="tv-note">読み込み中…</div></div>
     <div class="an-card tg" id="anPast"><h3>📜 過去の実績（月を選んで見る）</h3><div class="tv-note">読み込み中…</div></div></div>
-    <div style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><b style="font-size:14px;color:#13234a">👤 営業ごとの販売台数</b><span style="font-size:12px;color:#667">期間</span><select id="sjSpan"></select></div>
+    <div style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><b style="font-size:14px;color:#13234a">👤 営業ごとの販売台数</b><span style="font-size:12px;color:#667">期間</span><select id="sjSpan"></select><span id="sjViewBtns" class="sj-vb"><button data-v="card">カード</button><button data-v="table">表</button></span></div>
     <div id="sjBody"></div>
   </div>
 </section>
@@ -1234,7 +1237,7 @@ watchProgress();
 <script src="turnover.js?v=1207l"></script>
 <script src="news.js"></script>
 <script src="analysis.js?v=t1209f"></script>
-<script src="seiseki.js?v=1205k"></script>
+<script src="seiseki.js?v=t1205k"></script>
 <script src="position.js"></script>
 <script src="stock.js?v=1209j"></script>
 <script>fetch("/api/inventory/updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
