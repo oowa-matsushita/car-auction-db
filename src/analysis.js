@@ -34,6 +34,31 @@ export async function handleAnalysis(request, env, url) {
   const db = env.DB, path = url.pathname, method = request.method;
   for (const q of ANALYSIS_SCHEMA) await db.prepare(q).run();
 
+  // 上昇・下降トレンド：自店の売れ行き（直近30日 vs その前の30日）×他店舗の落品（直近7日 vs その前の7日、トラッカーの集計）
+  if (path === "/api/trend" && method === "GET") {
+    const jst = new Date(Date.now() + 9 * 36e5), dd = (n) => new Date(jst.getTime() - n * 864e5).toISOString().slice(0, 10), d30 = dd(30), d60 = dd(60), today = dd(0);
+    const { results: ss } = await db.prepare("SELECT contract_date d, car_name FROM sales_items WHERE contract_date >= ? AND COALESCE(channel,'') <> 'exclude'").bind(d60).all();
+    const own = new Map();
+    for (const r of ss) { if (!r.d || r.d > today) continue; const n = modelName(r.car_name), o = own.get(n) || own.set(n, { name: n, a: 0, b: 0 }).get(n); r.d >= d30 ? o.a++ : o.b++; }
+    let rivals = [], err = null;
+    try {
+      const res = await env.TRACKER.fetch(new Request("https://carsensor-tracker.internal/api/trend-data", { headers: { "x-mms-token": env.TRACKER_TOKEN } }));
+      const j = await res.json(); if (!res.ok) throw new Error(j.error || res.status); rivals = j.models || [];
+    } catch (e) { err = String(e.message || e); }
+    const nk = (x) => String(x || "").normalize("NFKC").replace(/[\s\-・]/g, "").toUpperCase();
+    const up = [], down = [];
+    for (const r of rivals) {
+      const k = nk(String(r.label).split(" ").slice(1).join(" ") || r.label); if (k.length < 2) continue;
+      let o = null; for (const x of own.values()) { const ok = nk(x.name); if (ok === k || (k.length >= 3 && ok.length >= 3 && (ok.startsWith(k) || k.startsWith(ok)))) { o = x; break; } }
+      if (!o || o.a + o.b < 3) continue;
+      const row = { name: o.name, own_recent: o.a, own_prev: o.b, rival_recent: r.a, rival_prev: r.b };
+      if (o.a > o.b && r.a > r.b) up.push(row); else if (o.a < o.b && r.a < r.b) down.push(row);
+    }
+    const sc = (x) => (x.own_recent - x.own_prev) + (x.rival_recent - x.rival_prev);
+    up.sort((x, y) => sc(y) - sc(x)); down.sort((x, y) => sc(x) - sc(y));
+    return json({ today, own_recent: d30 + "〜" + today, own_prev: d60 + "〜" + dd(31), rival_note: "他店舗の落品は、トラッカーで追跡している店舗の直近7日と、その前の7日", up: up.slice(0, 8), down: down.slice(0, 8), err });
+  }
+
   if (path === "/api/weather" && method === "POST") {
     const rows = parseJmaCsv(await request.text());
     if (!rows.length) return json({ error: "天気のデータがありません" }, 400);

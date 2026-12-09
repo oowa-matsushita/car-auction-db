@@ -15,6 +15,7 @@ async function loadAnalysis() {
   if (seq !== an.seq) return;
   an.data = d;
   drawAnalysis();
+  anTrend();
 }
 
 // 縦の棒グラフ（items: [{label, value, sub, color}]）
@@ -106,6 +107,17 @@ function anAdvice(d, days) {
     <div class="adv-col slow" style="margin-top:10px"><h4>💴 売れていないので価格を見直したい車種</h4>${table(slow, "slow")}</div>
     ${up.length ? `<div class="adv-col upc" style="margin-top:10px"><h4>📈 よく売れるのに粗利が薄い（値上げを試せる）車種</h4>${table(up, "up")}</div>` : ""}
     <div class="tv-note" style="margin-top:8px">全体の回転率 ${pct(R)}・平均台粗利 ${man(G)}。目標在庫＝月平均販売の2.5か月分、あと何台＝目標在庫−今の在庫。おすすめ値下げは「全体の平均台粗利を下回らない範囲（最大10万円）」。期間：${monthLabel(done[0])}〜${monthLabel(done[done.length - 1])}（締まった月）、在庫は${monthLabel(latest)}の月初在庫。機械的な候補なので、季節・相場・車の状態も見て決めてください。</div>` };
+}
+// 上昇・下降トレンド（AIくじらくん）
+async function anTrend() {
+  const box = $("anTrend"); if (!box) return;
+  const wh = new Date(Date.now() + 9 * 36e5).getUTCDate() % 10;
+  let d; try { const res = await fetch("/api/trend"); d = await res.json(); if (!res.ok) throw new Error(d.error || res.status); } catch (e) { box.innerHTML = `<div class="sk-sub">トレンドを読み込めませんでした（${h(e.message)}）</div>`; return; }
+  const li = (arr, kind) => arr.length ? `<ul class="tr">${arr.map((x) => `<li><b>${h(x.name)}</b><span>自店の売れ ${x.own_prev}台→<b>${x.own_recent}台</b>／他店の落品 ${x.rival_prev}台→<b>${x.rival_recent}台</b></span></li>`).join("")}</ul>` : '<p class="tr-none">いまは当てはまる車種がありません</p>';
+  const say = d.err ? "他店のデータが読めなかったよ。" : d.up.length || d.down.length ? `自店の売れ行きと、他店の落品の動きがそろった車だけを並べたよ。${d.up.length ? "上昇は「" + d.up[0].name + "」がいちばん強いよ。" : ""}${d.down.length ? "下降は「" + d.down[0].name + "」に注意だよ。" : ""}` : "いまは、自店と他店の動きがそろった車はないみたいだよ。";
+  box.innerHTML = `<div class="kj"><img src="/tracker/whale/${wh}.webp" alt="AIくじらくん"><div class="kj-bub">AIくじらくんのトレンドだよ。${h(say)}</div></div>
+    <div class="trend-grid"><div class="tr-up"><h3>📈 上昇トレンド</h3>${li(d.up)}</div><div class="tr-down"><h3>📉 下降トレンド</h3>${li(d.down)}</div></div>
+    <div class="sk-sm">上昇＝自店の売れ台数（契約日ベース、${h(d.own_recent)}）が前の30日より増え、かつ他店舗の落品が前の7日より増えている車。下降はその逆。${h(d.rival_note)}。自店の売れが合計3台未満の車は除いています。</div>`;
 }
 function drawAnalysis() {
   const d = an.data, days = d.days;
