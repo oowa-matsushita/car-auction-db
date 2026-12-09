@@ -213,15 +213,15 @@ function skPsGauge(d) {
   const g = d.gauge; if (!g) return "";
   const days = g.trend.days, md = (n) => { const x = new Date(Date.now() + 9 * 36e5 - n * 864e5); return (x.getUTCMonth() + 1) + "/" + x.getUTCDate(); };
   const pos = (rank, n) => Math.round((1 - (rank - 0.5) / n) * 100); // 上位ほど右
-  const bar = (rank, n) => `<div class="sk-gb"><i style="left:${pos(rank, n)}%"></i></div><div class="sk-gbs"><span>少ない</span><span>多い</span></div>`;
+  const bar = (rank, n) => `<div class="sk-gb"><i style="left:${pos(rank, n)}%"></i></div>`;
   const W = { hi: ["sk-gc-hi", "よく売れている"], mid: ["sk-gc-mid", "ふつう"], lo: ["sk-gc-lo", "売れ行きが鈍い"] }[g.sell.pos];
   const R = { hi: ["sk-gc-hi", "競合が多い"], mid: ["sk-gc-mid", "ふつう"], lo: ["sk-gc-lo", "競合が少ない"] }[g.rivals.pos];
   const T = days < 1 ? ["sk-gc-mid", "集計中"] : { hi: ["sk-gc-hi", "競合が仕入れを増やしている"], mid: ["sk-gc-mid", "ふつう"], lo: ["sk-gc-lo", "仕入れは減っている"] }[g.trend.pos];
-  const card = (title, q, c, main, sub, bars) => `<div class="sk-gcard"><div class="sk-gq">${title}<span>${q}</span></div><div class="sk-gv ${c[0]}">${c[1]}</div><div class="sk-gm">${main}</div><div class="sk-gsub">${sub}</div>${bars || ""}</div>`;
+  const row = (title, c, main, sub, bars) => `<div class="sk-grow"><div class="sk-gh"><span class="sk-gq">${title}</span><span class="sk-gv ${c[0]}">${c[1]}</span></div><div class="sk-gm">${main}<span class="sk-gsub">${sub}</span></div>${bars || ""}</div>`;
   return `<div class="sk-gwrap">
-    ${card("売れ行き", "落品率", W, `落品率 <b>${g.sell.rate_pct}%</b>`, `全車種の平均は ${g.sell.all_rate_pct}%。主要${g.sell.of}車種中 <b>${g.sell.rank}位</b>（直近7日）`, bar(g.sell.rank, g.sell.of))}
-    ${card("競合の数", "掲載数", R, `掲載 <b>${g.rivals.live.toLocaleString()}台</b>`, `東海の全掲載の ${g.rivals.share_pct}%。主要${g.rivals.of}車種中 <b>${g.rivals.rank}位</b>`, bar(g.rivals.rank, g.rivals.of))}
-    ${card("仕入れの動き", "新規掲載", T, days < 1 ? "まだ集計できません" : `新規 <b>${g.trend.arrivals}台</b>（${md(days)}〜${md(1)}）`, days < 1 ? "" : `掲載の割合に比べて ${g.trend.ratio == null ? "―" : g.trend.ratio >= 1 ? "<b>" + g.trend.ratio + "倍</b> 多く" : "<b>" + g.trend.ratio + "倍</b> と少なく"}載っています（1倍が平均）${days < 6 ? "。集計日数が少ないので参考値" : ""}`)}
+    ${row("売れ行き", W, `落品率 <b>${g.sell.rate_pct}%</b>`, `平均${g.sell.all_rate_pct}%・${g.sell.of}車種中${g.sell.rank}位`, bar(g.sell.rank, g.sell.of))}
+    ${row("競合の数", R, `掲載 <b>${g.rivals.live.toLocaleString()}台</b>`, `${g.rivals.of}車種中${g.rivals.rank}位`, bar(g.rivals.rank, g.rivals.of))}
+    ${row("仕入れの動き", T, days < 1 ? "集計中" : `新規 <b>${g.trend.arrivals}台</b>`, days < 1 ? "" : `${md(days)}〜${md(1)}・平均の${g.trend.ratio == null ? "―" : g.trend.ratio}倍${days < 6 ? "（参考値）" : ""}`)}
   </div><div class="sk-gsum">総合：<b>${g.summary}</b></div>`;
 }
 async function skPrefStats(m) {
