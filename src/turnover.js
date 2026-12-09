@@ -561,12 +561,7 @@ export async function handleTurnover(request, env, url) {
         const yr = (fr) => { const m = /^R(\d{2})/.exec(fr || ""); return m ? 2018 + Number(m[1]) : null; };
         const its = [];
         for (const m of out) for (const it of m.items) { const p = Number(it[6]); its.push([m.maker, m.name, yr(it[2]), it[5], p > 0 ? Math.round(p / 1000) / 10 : null]); }
-        // 自店の売れ台数：直近30日と、その前の30日（契約日ベース、車種ごと）。AIの上昇・下降トレンド用
-        const jst = new Date(Date.now() + 9 * 36e5), dd = (n) => new Date(jst.getTime() - n * 864e5).toISOString().slice(0, 10), d30 = dd(30), d60 = dd(60);
-        const { results: ss } = await env.DB.prepare("SELECT contract_date d, car_name FROM sales_items WHERE contract_date >= ? AND COALESCE(channel,'') <> 'exclude'").bind(d60).all();
-        const sm = new Map();
-        for (const r of ss) { if (!r.d || r.d > dd(0)) continue; const n = modelName(r.car_name), o = sm.get(n) || sm.set(n, [n, 0, 0]).get(n); r.d >= d30 ? o[1]++ : o[2]++; }
-        await env.TRACKER.fetch(new Request("https://carsensor-tracker.internal/api/own-stock", { method: "POST", headers: { "x-mms-token": env.TRACKER_TOKEN, "content-type": "application/json" }, body: JSON.stringify({ date: (snap && snap.date) || mo, items: its, sales: [...sm.values()], sales_period: { recent: d30 + "〜" + dd(0), prev: d60 + "〜" + dd(30) } }) }));
+        await env.TRACKER.fetch(new Request("https://carsensor-tracker.internal/api/own-stock", { method: "POST", headers: { "x-mms-token": env.TRACKER_TOKEN, "content-type": "application/json" }, body: JSON.stringify({ date: (snap && snap.date) || mo, items: its }) }));
       } catch {}
     }
     return json({ month: mo, snapshot: useSnap ? snap : null, base: inv.length, bought: buy.filter((r) => !haveStock.has(r.control_no)).length, sold_matched: soldMatched, sold_month: sold.length, total: out.reduce((x, m) => x + m.n, 0), models: out });
