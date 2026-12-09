@@ -624,7 +624,7 @@
   <div class="nw-body" id="sjWrap">
     <div id="sjTgBox"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><b style="font-size:12px;color:#667">数える販売</b><select id="sjTgCh"><option value="retail">小売のみ</option><option value="all">小売＋業販</option></select></div><div class="an-card tg" id="anTarget"><h3>🎯 今月の小売目標</h3><div class="tv-note">読み込み中…</div></div>
     <div class="an-card tg" id="anPast"><h3>📜 過去の実績（月を選んで見る）</h3><div class="tv-note">読み込み中…</div></div></div>
-    <div style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><b style="font-size:14px;color:#13234a">👤 営業ごとの販売台数</b><span style="font-size:12px;color:#667">期間</span><select id="sjSpan"></select><span id="sjViewBtns" class="sj-vb"><button data-v="card">カード</button><button data-v="table">表</button></span></div>
+    <div style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><b style="font-size:14px;color:#13234a">👤 営業ごとの販売台数</b><span style="font-size:12px;color:#667">期間</span><select id="sjSpan"></select><span id="sjViewBtns" class="sj-vb"><button data-v="card">カード</button><button data-v="table">予算</button></span></div>
     <div id="sjBody"></div>
   </div>
 </section>
@@ -1237,7 +1237,7 @@ watchProgress();
 <script src="turnover.js?v=1207l"></script>
 <script src="news.js"></script>
 <script src="analysis.js?v=t1209f"></script>
-<script src="seiseki.js?v=t1205k"></script>
+<script src="seiseki.js?v=t1209a"></script>
 <script src="position.js"></script>
 <script src="stock.js?v=1209j"></script>
 <script>fetch("/api/inventory/updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
