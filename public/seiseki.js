@@ -2,6 +2,8 @@
 // ---------- 成績：営業（担当者）ごとの販売台数（小売のみ） ----------
 const sj = { data: null, seq: 0, open: null, view: (() => { try { return localStorage.getItem("sjView") || "card"; } catch { return "card"; } })(), budgets: {}, bMonth: "" };
 const sjT = { pastMonth: null, allMonths: null };
+// 年末年始休み（12/29〜1/2）の日は、目標・予測の日数に数えない
+const sjOpenDays = (days) => (days || []).filter((x) => { const md = String(x.date).slice(5); return !(md >= "12-29" || md <= "01-02"); });
 let sjFcP = null; // 営業ごとに使う着地予想（切替に合わせる）
 let sjFc = null; // 着地予想（昨年の曜日合わせ＋直近の加減）
 const sjCh = () => "retail"; // 営業ごとは小売のみ
@@ -81,7 +83,7 @@ $("sjTgCh").addEventListener("change", () => { sjFc = null; loadTarget(); fetch(
 // 日の重み：平日＝1、土日祝＝過去の小売の「土日祝1日÷平日1日」（ratio）。目標をこの重みで日ごとに配る
 let anTg = null;
 async function loadTarget() {
-  try { const r = await fetch("/api/target?ch=" + tgCh()); anTg = await r.json(); if (!r.ok) throw 0; } catch { $("anTarget").innerHTML = '<h3>🎯 今月の小売目標</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
+  try { const r = await fetch("/api/target?ch=" + tgCh()); anTg = await r.json(); if (!r.ok) throw 0; anTg.days = sjOpenDays(anTg.days); } catch { $("anTarget").innerHTML = '<h3>🎯 今月の小売目標</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
   drawTarget();
   if (sj.data) drawSeiseki();
   loadPast(sjT.pastMonth);
@@ -95,7 +97,7 @@ async function loadPast(month) {
   if (!month || !past.includes(month)) month = past[0];
   sjT.pastMonth = month;
   let t;
-  try { const r = await fetch("/api/target?ch=" + tgCh() + "&month=" + month); t = await r.json(); if (!r.ok) throw 0; } catch { box.innerHTML = '<h3>📜 過去の実績</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
+  try { const r = await fetch("/api/target?ch=" + tgCh() + "&month=" + month); t = await r.json(); if (!r.ok) throw 0; t.days = sjOpenDays(t.days); } catch { box.innerHTML = '<h3>📜 過去の実績</h3><div class="tv-dim">読み込めませんでした</div>'; return; }
   if (!document.body.contains(box) || $("anPast") !== box) return;
   const wgt = (x) => (x.off ? t.ratio : 1), totalW = t.days.reduce((q, x) => q + wgt(x), 0);
   const actual = t.days.reduce((q, x) => q + x.retail, 0), T = t.target;
