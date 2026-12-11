@@ -188,7 +188,48 @@ async function loginHash(env) {
 // 日本時間の0時でリセット：トークンに日付を含め、Cookie も次の0時で切れる
 const jstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const secsToMidnight = () => 86400 - (Math.floor((Date.now() + 9 * 3600e3) / 1000) % 86400);
-const sessionToken = async (env) => sha256hex("mms-session:" + jstDay() + ":" + (await loginHash(env)));
+// ログインの印（Cookie）には、データベースにだけある乱数を混ぜる（コードが公開されていても印を作れないように）
+let sessionSecret = null;
+async function getSessionSecret(env) {
+  if (sessionSecret) return sessionSecret;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS app_settings ( key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT DEFAULT (datetime('now','localtime')) )").run();
+  const fresh = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  await env.DB.prepare("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('session_secret', ?)").bind(fresh).run();
+  const row = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'session_secret'").first();
+  sessionSecret = row.value;
+  return sessionSecret;
+}
+const sessionToken = async (env) => sha256hex("mms-session:" + jstDay() + ":" + (await getSessionSecret(env)) + ":" + (await loginHash(env)));
+
+// ---- 不正アクセス対策 ----------------------------------------------------------------
+// 国の制限：既定は日本だけ。Cloudflare の変数 ALLOW_COUNTRIES（例 "JP,US"）で変えられる。"*" で制限なし
+function countryBlocked(request, env) {
+  const allow = String(env.ALLOW_COUNTRIES || "JP").toUpperCase().split(",").map((s) => s.trim()).filter(Boolean);
+  if (allow.includes("*")) return false;
+  const c = request.cf && request.cf.country;
+  return !!c && !allow.includes(String(c).toUpperCase());
+}
+const FORBIDDEN_PAGE = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>アクセスできません</title><body style="font-family:sans-serif;padding:40px">このサイトは日本国内からのみ利用できます。</body></html>`;
+// ログイン失敗の回数制限：同じ接続元から 15分に10回まで失敗したら、15分間ログインを受け付けない
+const FAIL_LIMIT = 10, FAIL_WINDOW_MIN = 15;
+const clientIp = (request) => request.headers.get("cf-connecting-ip") || "unknown";
+async function failTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS login_fail ( ip TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')) )").run();
+}
+async function tooManyFails(env, ip) {
+  await failTable(env);
+  const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM login_fail WHERE ip = ? AND at > datetime('now', '-${FAIL_WINDOW_MIN} minutes')`).bind(ip).first();
+  return (r && r.n) >= FAIL_LIMIT;
+}
+async function recordFail(env, ip) {
+  await failTable(env);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO login_fail (ip) VALUES (?)").bind(ip),
+    env.DB.prepare("DELETE FROM login_fail WHERE at < datetime('now', '-1 day')"),
+  ]);
+  console.warn(JSON.stringify({ message: "login failed", ip }));
+}
+const LOCKED_MSG = "ログインの失敗が続いたため、しばらく（15分）お待ちください";
 async function credentialsOk(env, id, pass) { return (await sha256hex(`${id}:${pass}`)) === (await loginHash(env)); }
 function getCookie(request, name) {
   const m = (request.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
@@ -247,10 +288,13 @@ button.go:active{transform:translateY(1px)}
 async function checkAuth(request, env, url) {
   const path = url.pathname;
   if (path === "/login" && request.method === "POST") {
+    const ip = clientIp(request);
+    if (await tooManyFails(env, ip)) return new Response(LOGIN_PAGE(LOCKED_MSG), { status: 429, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "900" } });
     const f = await request.formData().catch(() => null);
     if (f && (await credentialsOk(env, String(f.get("id") || "").trim(), String(f.get("pw") || "")))) {
       return new Response(null, { status: 303, headers: { location: "/", "set-cookie": `${SESSION_COOKIE}=${await sessionToken(env)}; Path=/; Max-Age=${secsToMidnight()}; HttpOnly; Secure; SameSite=Lax` } });
     }
+    await recordFail(env, ip);
     return new Response(LOGIN_PAGE("IDかパスワードが違います"), { status: 401, headers: { "content-type": "text/html; charset=utf-8" } });
   }
   if (path === "/logout") {
@@ -260,13 +304,18 @@ async function checkAuth(request, env, url) {
   // 取り込み用（curl など）：Basic 認証でも通す
   const h = request.headers.get("authorization") || "";
   if (h.startsWith("Basic ")) {
+    const ip = clientIp(request);
+    if (await tooManyFails(env, ip)) return new Response(JSON.stringify({ error: LOCKED_MSG }), { status: 429, headers: { "content-type": "application/json; charset=utf-8", "retry-after": "900" } });
+    let ok = false;
     try {
       const [id, ...rest] = atob(h.slice(6)).split(":");
-      if (await credentialsOk(env, id, rest.join(":"))) return null;
+      ok = await credentialsOk(env, id, rest.join(":"));
     } catch {}
+    if (ok) return null;
+    await recordFail(env, ip);
   }
   if (path.startsWith("/api/")) return new Response(JSON.stringify({ error: "ログインしてください" }), { status: 401, headers: { "content-type": "application/json; charset=utf-8" } });
-  return new Response(LOGIN_PAGE(), { status: path === "/login" ? 200 : 401, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  return new Response(LOGIN_PAGE(), { status: path === "/login" ? 200 : 401, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
 }
 
 // ---- 読み取り待ちの列（Cloudflare Queues） ----------------------------------------
@@ -369,7 +418,7 @@ async function processPage(env, msg) {
 // データを書き換える操作（取り込み・編集・設定の保存・読み取りの完了）のたびに data_ver を新しくする。
 // data_ver が変わっていなければ、前に作った結果をそのまま返す（最長10分）
 const CACHE_PATHS = [/^\/api\/turnover/, /^\/api\/analysis$/, /^\/api\/carsensor$/, /^\/api\/purchases$/, /^\/api\/performance/, /^\/api\/target$/, /^\/api\/review$/];
-const CODE_VER = "2026-12-10a"; // 画面や集計の中身を変えたときは、この印も変えて、古い保存結果を使わないようにする
+const CODE_VER = "2026-12-11a"; // 画面や集計の中身を変えたときは、この印も変えて、古い保存結果を使わないようにする
 let cacheTableReady = false;
 async function bumpDataVer(db) {
   await db.prepare("INSERT INTO app_settings (key, value) VALUES ('data_ver', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(Date.now()) + Math.random().toString(36).slice(2, 6)).run();
@@ -431,7 +480,14 @@ export default {
     await bumpDataVer(env.DB).catch(() => {});
   },
 
-  async fetch(request, env, ctx) { return cachedFetch(request, env, ctx); },
+  async fetch(request, env, ctx) {
+    // 日本以外からのアクセスは止める（他システム向けの /api/shared/ は APIキーで守っているので除く）
+    if (countryBlocked(request, env) && !new URL(request.url).pathname.startsWith("/api/shared/")) {
+      console.warn(JSON.stringify({ message: "blocked country", country: request.cf && request.cf.country, ip: clientIp(request), path: new URL(request.url).pathname }));
+      return new Response(FORBIDDEN_PAGE, { status: 403, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
+    }
+    return cachedFetch(request, env, ctx);
+  },
 };
 
 async function handleRequest(request, env, ctx) {
