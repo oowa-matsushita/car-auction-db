@@ -285,7 +285,20 @@ button.go:active{transform:translateY(1px)}
   <div class="foot">© MMS</div>
 </form></body></html>`;
 // ログインしていなければ、ログイン画面（API は 401）を返す。ログインしていれば null
+// Claude 専用の入口：合言葉（シークレット CLAUDE_TOKEN、32文字以上）つきで、CSV・PDFの取り込みだけを受け付ける。ログインも国の制限も通らずに使えるのは、下の4つだけ
+const CLAUDE_ROUTES = [["POST", "/api/inventory"], ["POST", "/api/import-pdf"], ["POST", "/api/import"], ["POST", "/api/carsensor"]];
+function claudeAllowed(request, env) {
+  const key = String(env.CLAUDE_TOKEN || "");
+  if (key.length < 32) return false;
+  const p = new URL(request.url).pathname;
+  if (!CLAUDE_ROUTES.some(([m, x]) => m === request.method && x === p)) return false;
+  const got = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  let diff = key.length ^ got.length;
+  for (let i = 0; i < Math.min(key.length, got.length); i++) diff |= key.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
 async function checkAuth(request, env, url) {
+  if (claudeAllowed(request, env)) return null;
   const path = url.pathname;
   if (path === "/login" && request.method === "POST") {
     const ip = clientIp(request);
@@ -482,7 +495,7 @@ export default {
 
   async fetch(request, env, ctx) {
     // 日本以外からのアクセスは止める（他システム向けの /api/shared/ は APIキーで守っているので除く）
-    if (countryBlocked(request, env) && !new URL(request.url).pathname.startsWith("/api/shared/")) {
+    if (countryBlocked(request, env) && !new URL(request.url).pathname.startsWith("/api/shared/") && !claudeAllowed(request, env)) {
       console.warn(JSON.stringify({ message: "blocked country", country: request.cf && request.cf.country, ip: clientIp(request), path: new URL(request.url).pathname }));
       return new Response(FORBIDDEN_PAGE, { status: 403, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, nofollow" } });
     }
