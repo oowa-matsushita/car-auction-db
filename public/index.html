@@ -112,7 +112,8 @@
   #tvCarStockWrap:not([hidden]) ~ * { }
   #tvPanel .sold:has(#tvCarStockWrap:not([hidden])) > .scroll { flex: 1 1 0; }
   #tvCarStockWrap .scroll { flex: 1; min-height: 0; overflow: auto; }
-  .stk-title { font-size: 12px; font-weight: 700; color: #13234a; padding: 2px 0; }
+  .stk-title { font-size: 12px; font-weight: 700; color: #13234a; padding: 2px 0; flex: none; } .stk-title:empty { display: none; }
+  #tvPanel .sold > .scroll, #tvCarStockWrap > .scroll { flex: 1 1 0; min-height: 0; }
   #tvCarStockTable { table-layout: auto; font-size: 12px; }
   #tvCarStockTable th, #tvCarStockTable td { padding: 3px 6px; white-space: nowrap; }
   #tvCarStockTable td.car { white-space: normal; max-width: 9em; text-align: left; } #tvCarStockTable th:nth-child(2) { text-align: left; }
@@ -753,11 +754,12 @@
   <div id="tvPanel">
     <div class="bar2"><b id="tvChartTitle">回転率と台粗利の推移</b>
       <label style="display:inline-flex;align-items:center;gap:4px"><select id="tvSpan" style="font-size:12px;padding:1px 4px"><option value="3">3</option><option value="4" selected>4</option><option value="6">6</option><option value="12">12</option><option value="0">全部の</option></select>ヶ月分を表示</label>
-      <span style="flex:1"></span><span id="tvCarSoldTitle"></span></div>
+      </div>
     <div class="body" id="tvPanelBody">
       <div id="tvChartBody"><div class="hint" style="padding-top:60px;text-align:center">右下の「車名ごとの回転率」で車名を押すと、ここにグラフが出ます</div></div>
       <div class="sold">
         <div id="tvCarSoldNote" class="tv-note"></div>
+        <div id="tvCarSoldTitle" class="stk-title"></div>
         <div class="scroll">
           <table class="tv-table" id="tvCarSoldTable" style="min-width:0;width:100%"><thead><tr><th>契約日</th><th>車名</th><th class="lk">グレード</th><th class="lk">年式</th><th class="lk">距離</th><th class="lk">色</th><th title="車両本体価格から本体値引を引いた金額（税込）">本体（値引後）</th><th>原価</th><th title="値引後の本体価格（税抜）− 本体原価 − 経費（設定画面の金額）">台粗利</th></tr></thead>
           <tbody id="tvCarSoldRows"></tbody></table>
@@ -1282,7 +1284,7 @@ load();
 watchProgress();
 </script>
 <script src="review.js"></script>
-<script src="turnover.js?v=1212c"></script>
+<script src="turnover.js?v=1212d"></script>
 <script src="news.js"></script>
 <script src="analysis.js?v=t1209f"></script>
 <script src="seiseki.js?v=t1210a"></script>
