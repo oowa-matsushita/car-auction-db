@@ -221,7 +221,7 @@ const REG_STYLE = `<style>
 #tab-register .rg-sup td input{width:160px}
 </style>`;
 
-const REG_BUTTON = `<button data-tab="register">📝 登録指示</button>`;
+const REG_BUTTON = `<button data-tab="register" class="tb"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z" fill="currentColor" fill-opacity=".2"/><path d="M14 3v4h4M9.5 12h5M9.5 16h5"/></svg><span class="tl">登録指示</span></button>`;
 
 const REG_SECTION = `<section class="tab" id="tab-register" hidden>
   <div class="rg-help">一等書記官に登録したい車に<b>コピー元在庫番号</b>を入れ、チェックして「CSVを出す」。そのCSVをClaudeに渡すと、引用新規で登録します。空欄の項目はコピー元のまま残ります。</div>
