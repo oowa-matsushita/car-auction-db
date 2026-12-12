@@ -214,6 +214,7 @@ function parseSales(rows) {
       first_reg: pos.first_reg ? waToR(get("first_reg")) : undefined,
       cost: pos.cost ? toInt(get("cost")) || null : null,
     });
+    { const rc = recs[recs.length - 1]; if (rc.grade && /OEM/.test(rc.grade)) { const o = { car_name: rc.car_name, grade: rc.grade }; oemFix(o); rc.car_name = o.car_name; } }
   }
   return recs;
 }
@@ -587,8 +588,14 @@ export async function handleTurnover(request, env, url) {
       const o = { car_name: r.car_name, maker: r.maker, grade: r.grade }; oemFix(o);
       if (o.car_name !== r.car_name || o.maker !== r.maker) { st.push(db.prepare("UPDATE inv_items SET car_name = ?, maker = ? WHERE rowid = ?").bind(o.car_name, o.maker, r.id)); n++; }
     }
+    const { results: sres } = await db.prepare("SELECT rowid AS id, car_name, grade FROM sales_items WHERE grade LIKE '%OEM%'").all();
+    let ns = 0;
+    for (const r of sres) {
+      const o = { car_name: r.car_name, grade: r.grade }; oemFix(o);
+      if (o.car_name !== r.car_name) { st.push(db.prepare("UPDATE sales_items SET car_name = ? WHERE rowid = ?").bind(o.car_name, r.id)); ns++; }
+    }
     for (let k = 0; k < st.length; k += 50) await db.batch(st.slice(k, k + 50));
-    return json({ ok: true, checked: results.length, changed: n });
+    return json({ ok: true, checked: results.length, changed: n, sales_checked: sres.length, sales_changed: ns });
   }
   if (path === "/api/inventory" && method === "POST") {
     const month = url.searchParams.get("month") || "";
