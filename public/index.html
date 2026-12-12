@@ -467,6 +467,7 @@
   .tabs button:hover { background: #2f4377; color: #fff; }
   .tabs button.on { background: var(--navy); color: #fff; box-shadow: inset 0 3px 0 var(--accent); }
   .tab[hidden] { display: none !important; }
+  body.embed .tabs { display: none !important; }
 
   /* ---- 回転率 ---- */
   .tv-wrap { padding: 12px; }
@@ -550,6 +551,7 @@
 </style>
 </head>
 <body>
+<script>if (/[?&]embed=position/.test(location.search)) { document.body.classList.add("embed"); if (location.hash !== "#position") history.replaceState(null, "", location.pathname + location.search + "#position"); }</script>
 
 <nav class="tabs">
   <span class="logo" title="MMS Matsushita Motors Stock"><svg viewBox="30 30 670 200" role="img" aria-label="MMS Matsushita Motors Stock"><polygon points="40,168 105,45 158,45 93,168" fill="#d9000d"/><polygon points="112,168 177,45 230,45 165,168" fill="#d9000d"/><text x="205" y="168" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-style="italic" font-size="188" textLength="485" lengthAdjust="spacingAndGlyphs" fill="#0a0a0a">MMS</text><text x="86" y="212" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="35" textLength="590" lengthAdjust="spacing" fill="#0a0a0a">Matsushita Motors Stock</text></svg><small id="dataUpd" title="当日の在庫一覧表と契約データの両方をアップロードした日"></small></span>
@@ -557,7 +559,6 @@
   <button data-tab="stock">📦 在庫</button>
   <button data-tab="turnover">🔄 回転率</button>
   <button data-tab="review">✅ 確認リスト <span id="rvBadge" class="rv-badge"></span></button>
-  <button data-tab="position">🗺 ポジション</button>
   <button data-tab="news">📰 ニュース <span id="nwBadge" class="rv-badge"></span></button>
   <button data-tab="analysis">📊 分析 <span class="beta-tag">β</span></button>
   <button data-tab="seiseki">🏅 成績</button>

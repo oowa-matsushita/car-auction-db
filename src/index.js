@@ -431,7 +431,7 @@ async function processPage(env, msg) {
 // データを書き換える操作（取り込み・編集・設定の保存・読み取りの完了）のたびに data_ver を新しくする。
 // data_ver が変わっていなければ、前に作った結果をそのまま返す（最長10分）
 const CACHE_PATHS = [/^\/api\/turnover/, /^\/api\/analysis$/, /^\/api\/carsensor$/, /^\/api\/purchases$/, /^\/api\/performance/, /^\/api\/target$/, /^\/api\/review$/];
-const CODE_VER = "2026-12-11b"; // 画面や集計の中身を変えたときは、この印も変えて、古い保存結果を使わないようにする
+const CODE_VER = "2026-12-12a"; // 画面や集計の中身を変えたときは、この印も変えて、古い保存結果を使わないようにする
 let cacheTableReady = false;
 async function bumpDataVer(db) {
   await db.prepare("INSERT INTO app_settings (key, value) VALUES ('data_ver', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(Date.now()) + Math.random().toString(36).slice(2, 6)).run();
@@ -522,7 +522,13 @@ async function handleRequest(request, env, ctx) {
         headers.set("x-mms-token", env.TRACKER_TOKEN);
         const target = new URL(path.slice("/tracker".length) + url.search, "https://carsensor-tracker.internal");
         const body = method === "GET" || method === "HEAD" ? undefined : request.body;
-        return env.TRACKER.fetch(new Request(target, { method, headers, body }));
+        const tres = await env.TRACKER.fetch(new Request(target, { method, headers, body }));
+        // ダッシュボード本体には、AIの見立ての下に「ポジション」（折りたたみ）を差し込む
+        if (path === "/tracker/" && method === "GET" && (tres.headers.get("content-type") || "").includes("text/html")) {
+          const POS = `<details class="panel" id="posPanel" style="margin:14px 0"><summary><h2 style="display:inline">🗺 ポジション</h2> <span class="sub" style="margin-left:8px;font-weight:400">自社在庫と競合の年式×価格マップ（開くと読み込みます）</span></summary><iframe id="posFrame" title="ポジション" style="width:100%;height:78vh;min-height:560px;border:0;margin-top:10px;border-radius:8px;background:#eef1f6"></iframe></details><script>(function(){var d=document.getElementById("posPanel");d.addEventListener("toggle",function(){var f=document.getElementById("posFrame");if(d.open&&!f.getAttribute("src"))f.src="/?embed=position#position";});})();</script>`;
+          return new HTMLRewriter().on("section#ai", { element(e) { e.after(POS, { html: true }); } }).transform(tres);
+        }
+        return tres;
       }
 
       if (path.startsWith("/api/")) await ensureSchema(env.DB);
