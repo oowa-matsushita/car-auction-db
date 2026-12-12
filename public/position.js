@@ -226,3 +226,6 @@ $("psMode").addEventListener("change", () => { ps.sel = null; ps.ssel = null; dr
 $("psMin").addEventListener("change", drawPosition);
 $("psKind").addEventListener("change", () => { ps.sel = null; ps.ssel = null; drawPosition(); });
 $("psQ").addEventListener("input", drawPosition);
+
+// 最初からポジションが開かれているとき（競合落品タブの中に埋め込んだ場合など）
+if (!document.getElementById("tab-position").hidden || location.hash === "#position") loadPosition();
