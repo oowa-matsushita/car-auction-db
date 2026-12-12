@@ -762,16 +762,24 @@ export async function handleTurnover(request, env, url) {
       if (n.length >= 5) {
         veh = await db.prepare("SELECT grade, year, mileage_km, color FROM vehicles WHERE REPLACE(REPLACE(UPPER(chassis_no),'-',''),' ','') = ? ORDER BY id DESC LIMIT 1").bind(n).first().catch(() => null);
       }
+      // 在庫Noも車台番号も無い販売データ（契約データCSV）は、契約データ自身のグレード・距離・色を使い、
+      // 年式は「距離と色が同じ」月初在庫の車（同じ車種）から探す
+      if (!inv && r.mileage != null) {
+        const { results: cand } = await db.prepare("SELECT * FROM inv_items WHERE mileage_km = ? ORDER BY month DESC").bind(r.mileage).all().catch(() => ({ results: [] }));
+        const same = cand.filter((c) => modelKey(c.car_name, oem) === key);
+        inv = same.find((c) => c.color && r.color && c.color === r.color) || (same.length === 1 ? same[0] : null);
+      }
+      const wa = (t) => { const m = String(t || "").normalize("NFKC").match(/^(令和|平成|昭和)\s*0*(\d{1,2})年\s*0*(\d{1,2})月/); return m ? `${{ 令和: "R", 平成: "H", 昭和: "S" }[m[1]]}${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : String(t || ""); };
       out.push({
         contract_date: r.contract_date, car_name: (r.car_name || "").split(/[▼■●★☆◇◆※□△▲]/)[0].trim() || inv?.car_name || "",
-        year: inv?.first_reg || (veh?.year ? String(veh.year) : ""),
-        mileage_km: inv?.mileage_km ?? veh?.mileage_km ?? null,
-        color: inv?.color || veh?.color || "",
-        grade: inv?.grade || veh?.grade || "",
+        year: inv?.first_reg ? wa(inv.first_reg) : (veh?.year ? "R" + String(veh.year - 2018).padStart(2, "0") : ""),
+        mileage_km: r.mileage ?? inv?.mileage_km ?? veh?.mileage_km ?? null,
+        color: r.color || inv?.color || veh?.color || "",
+        grade: r.grade || inv?.grade || veh?.grade || "",
         price: netPrice(r), list_price: r.price, discount: r.discount ? -Math.abs(r.discount) : 0, cost: r.cost, gross: grossOf(r, tax), customer: r.customer, channel: r.channel, linked: !!inv,
       });
     }
-    return json({ month, rows: out, linkable: list.some((r) => r.stock_no || r.chassis_no) });
+    return json({ month, rows: out, linkable: true });
   }
 
   // その月の販売データ一覧

@@ -95,7 +95,7 @@
   #tvModelCard > * { flex: none; }
   #tvModelCard > .scroll { flex: 1; min-height: 0; overflow: auto; }
   #tvModelHead th { position: sticky; top: 0; z-index: 2; }
-  #tvPanel { flex: none; height: 33.3vh; min-height: 240px; display: flex; flex-direction: column; background: #fff; border-bottom: 3px solid var(--navy); overflow: hidden; }
+  #tvPanel { flex: none; height: 44vh; min-height: 320px; display: flex; flex-direction: column; background: #fff; border-bottom: 3px solid var(--navy); overflow: hidden; }
   #tvPanel .bar2 { flex: none; display: flex; align-items: center; gap: 10px; padding: 4px 12px; background: var(--navy); color: #fff; font-size: 12px; }
   #tvPanel .bar2 b { font-size: 13px; }
   #tvPanel .body { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 6px 12px; }
@@ -108,6 +108,14 @@
   #tvCarSoldTable td.car { white-space: normal; max-width: 9em; text-align: left; }
   #tvCarSoldTable th:nth-child(2) { text-align: left; }
   #tvCarSoldTable.nolink .lk { display: none; }
+  #tvCarStockWrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 6px; border-top: 2px solid #10b8c4; padding-top: 4px; }
+  #tvCarStockWrap:not([hidden]) ~ * { }
+  #tvPanel .sold:has(#tvCarStockWrap:not([hidden])) > .scroll { flex: 1 1 0; }
+  #tvCarStockWrap .scroll { flex: 1; min-height: 0; overflow: auto; }
+  .stk-title { font-size: 12px; font-weight: 700; color: #13234a; padding: 2px 0; }
+  #tvCarStockTable { table-layout: auto; font-size: 12px; }
+  #tvCarStockTable th, #tvCarStockTable td { padding: 3px 6px; white-space: nowrap; }
+  #tvCarStockTable td.car { white-space: normal; max-width: 9em; text-align: left; } #tvCarStockTable th:nth-child(2) { text-align: left; }
   #tvCarSoldNote { font-size: 11px; }
   #tvPanel .hint { margin: auto; color: #8a93a3; font-size: 13px; }
   /* 車名の欄の幅は変えない（OEMをまとめたときの「（〜を含む）」は小さく、はみ出す分は … で省略） */
@@ -588,7 +596,7 @@
 <script>if (/[?&]embed=position/.test(location.search)) { document.body.classList.add("embed"); if (location.hash !== "#position") history.replaceState(null, "", location.pathname + location.search + "#position"); }</script>
 
 <nav class="tabs">
-  <span class="logo" title="MMS Matsushita Motors Stock"><svg viewBox="30 30 670 200" role="img" aria-label="MMS Matsushita Motors Stock"><polygon points="40,168 105,45 158,45 93,168" fill="#d9000d"/><polygon points="112,168 177,45 230,45 165,168" fill="#d9000d"/><text x="205" y="168" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-style="italic" font-size="188" textLength="485" lengthAdjust="spacingAndGlyphs" fill="#0a0a0a">MMS</text><text x="86" y="212" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="35" textLength="590" lengthAdjust="spacing" fill="#0a0a0a">Matsushita Motors Stock</text></svg><small id="dataUpd" title="当日の在庫一覧表と契約データの両方をアップロードした日"></small></span>
+  <span class="logo" title="MMS Matsushita Motors Stock（押すと仕入れ台帳の最初の画面に戻ります）"><svg viewBox="30 30 670 200" role="img" aria-label="MMS Matsushita Motors Stock"><polygon points="40,168 105,45 158,45 93,168" fill="#d9000d"/><polygon points="112,168 177,45 230,45 165,168" fill="#d9000d"/><text x="205" y="168" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-style="italic" font-size="188" textLength="485" lengthAdjust="spacingAndGlyphs" fill="#0a0a0a">MMS</text><text x="86" y="212" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="35" textLength="590" lengthAdjust="spacing" fill="#0a0a0a">Matsushita Motors Stock</text></svg><small id="dataUpd" title="当日の在庫一覧表と契約データの両方をアップロードした日"></small></span>
   <button data-tab="ledger" class="tb"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16.5" rx="2"/><rect x="9" y="2.5" width="6" height="4" rx="1" fill="currentColor"/><path d="M8.5 11h7M8.5 15h7"/></svg><span class="tl">仕入れ台帳</span></button>
   <button data-tab="stock" class="tb"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g stroke="#f2b25c" fill="#f2b25c" fill-opacity=".25"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9" fill="none"/></g></svg><span class="tl">在庫</span></button>
   <button data-tab="turnover" class="tb"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10.5A8 8 0 0 0 5.6 7M4.5 13.5A8 8 0 0 0 18.4 17"/><path d="M5 3v4.5h4.5M19 21v-4.5h-4.5"/></svg><span class="tl">回転率</span></button>
@@ -753,6 +761,11 @@
         <div class="scroll">
           <table class="tv-table" id="tvCarSoldTable" style="min-width:0;width:100%"><thead><tr><th>契約日</th><th>車名</th><th class="lk">年式</th><th class="lk">距離</th><th class="lk">色</th><th class="lk">グレード</th><th title="車両本体価格から本体値引を引いた金額（税込）">本体（値引後）</th><th>原価</th><th title="値引後の本体価格（税抜）− 本体原価 − 経費（設定画面の金額）">台粗利</th></tr></thead>
           <tbody id="tvCarSoldRows"></tbody></table>
+        </div>
+        <div id="tvCarStockWrap" hidden>
+          <div id="tvCarStockTitle" class="stk-title"></div>
+          <div class="scroll"><table class="tv-table" id="tvCarStockTable" style="min-width:0;width:100%"><thead><tr><th>仕入日</th><th>車名</th><th>年式</th><th>距離</th><th>色</th><th>グレード</th><th>予定価格</th></tr></thead>
+          <tbody id="tvCarStockRows"></tbody></table></div>
         </div>
       </div>
     </div>
@@ -1269,12 +1282,12 @@ load();
 watchProgress();
 </script>
 <script src="review.js"></script>
-<script src="turnover.js?v=1207l"></script>
+<script src="turnover.js?v=1212a"></script>
 <script src="news.js"></script>
 <script src="analysis.js?v=t1209f"></script>
 <script src="seiseki.js?v=t1210a"></script>
 <script src="position.js?v=1212a"></script>
-<script src="stock.js?v=1209j"></script>
+<script src="stock.js?v=1212a"></script>
 <script>fetch("/api/inventory/updated").then((r) => r.json()).then((d) => { const el = document.getElementById("dataUpd"); if (el && d.date) el.textContent = "データ更新日 " + Number(d.date.slice(5, 7)) + "/" + Number(d.date.slice(8)); }).catch(() => {});</script>
 </body>
 </html>

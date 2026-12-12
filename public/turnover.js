@@ -14,7 +14,15 @@ function showTab(name) {
   if (name === "news" && typeof loadNews === "function") loadNews();
   if (name === "analysis" && typeof loadAnalysis === "function") loadAnalysis();
 }
-document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
+  const name = b.dataset.tab;
+  showTab(name);
+  // 「在庫」「回転率」は、押すたびに はじめの画面に戻す
+  if (name === "stock" && typeof skReset === "function") skReset();
+  if (name === "turnover" && typeof tvReset === "function") tvReset();
+}));
+// 左上のロゴ：仕入れ台帳のトップ（はじめの状態）に戻す
+(function () { const lg = document.querySelector(".tabs .logo"); if (!lg) return; lg.style.cursor = "pointer"; lg.onclick = () => { try { history.replaceState(null, "", "#ledger"); } catch {} location.reload(); }; })();
 addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 
 // ---------- 回転率 ----------
@@ -403,9 +411,9 @@ dropZone($("dropInv"), $("inInv"), importInventory);
 // ---------- 回転率と台粗利の推移グラフ ----------
 let tvHistory = null;
 // 現在庫（車種名 → 台数）：ポップアップの「現在庫」用。在庫タブと同じ集計
-let tvStock = null, tvStockP = null;
+let tvStock = null, tvStockP = null, tvStockModels = [];
 function tvLoadStock() {
-  if (!tvStockP) tvStockP = fetch("/api/inventory/stock").then((r) => r.json()).then((d) => { tvStock = new Map((d.models || []).map((x) => [x.name, x.n])); tvStockAsOf = d.snapshot ? d.snapshot.date : ""; }).catch(() => { tvStockP = null; });
+  if (!tvStockP) tvStockP = fetch("/api/inventory/stock").then((r) => r.json()).then((d) => { tvStock = new Map((d.models || []).map((x) => [x.name, x.n])); tvStockModels = d.models || []; tvStockAsOf = d.snapshot ? d.snapshot.date : ""; }).catch(() => { tvStockP = null; });
   return tvStockP;
 }
 let tvStockAsOf = "", tvStockDrawn = false;
@@ -507,12 +515,14 @@ function showChart(key) {
   if (key === TV_ALL) {
     $("tvChartTitle").textContent = "全体の回転率と台粗利の推移";
     $("tvCarSoldTitle").textContent = ""; $("tvCarSoldNote").textContent = ""; $("tvCarSoldRows").innerHTML = "";
+    showCarStock(null);
     drawPanelChart(); return;
   }
   const name = tvHistory?.models[key]?.name || tvModels.find((m) => m.key === key)?.name || key;
   $("tvChartTitle").textContent = `${name} の回転率と台粗利の推移`;
   if (tvHistory) drawPanelChart(); else $("tvChartBody").innerHTML = '<div class="hint" style="padding-top:60px;text-align:center">読み込み中…</div>';
   showCarSold(key);
+  showCarStock(key);
 }
 // 下の枠の大きさに合わせてグラフを描く（枠の位置・大きさは固定）
 function drawPanelChart() {
@@ -542,6 +552,7 @@ function clearPanel() {
   tvSelKey = null;
   $("tvChartTitle").textContent = "回転率と台粗利の推移";
   $("tvCarSoldTitle").textContent = ""; $("tvCarSoldNote").textContent = ""; $("tvCarSoldRows").innerHTML = "";
+  showCarStock(null);
   $("tvChartBody").innerHTML = '<div class="hint" style="padding-top:60px;text-align:center">右下の「車名ごとの回転率」で車名を押すと、ここにグラフが出ます</div>';
 }
 $("tvAllBtn").onclick = () => showChart(TV_ALL);
@@ -557,7 +568,7 @@ async function showCarSold(key) {
   $("tvCarSoldTitle").textContent += `：${j.rows.length}台`;
   const linkable = !j.rows.length || j.linkable;
   $("tvCarSoldTable").classList.toggle("nolink", !linkable);
-  $("tvCarSoldNote").textContent = linkable ? "" : "※ 販売データに在庫No・車台番号が無いため、年式・距離・色・グレードは出せません。";
+  $("tvCarSoldNote").textContent = "";
   const dash = '<span class="tv-dim">—</span>';
   const man = (v) => (v == null ? dash : (v / 10000).toFixed(1) + "万");
   $("tvCarSoldRows").innerHTML = j.rows.map((r) => `<tr>
@@ -572,6 +583,36 @@ $("tvModelRows").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-key]");
   if (tr) showChart(tr.dataset.key);
 });
+
+// その車種の現在庫（販売データの下に、同じ項目で出す）。OEMをまとめた行は、含まれる車種の在庫も足す
+async function showCarStock(key) {
+  const title = $("tvCarStockTitle"), rows = $("tvCarStockRows");
+  if (!key) { title.textContent = ""; rows.innerHTML = ""; $("tvCarStockWrap").hidden = true; return; }
+  $("tvCarStockWrap").hidden = false;
+  const name = tvHistory?.models[key]?.name || tvModels.find((m) => m.key === key)?.name || "";
+  title.textContent = `現在庫の ${name}`;
+  rows.innerHTML = '<tr><td colspan="7" class="tv-dim">読み込み中…</td></tr>';
+  await tvLoadStock();
+  if (tvSelKey !== key) return;
+  const i = name.indexOf("（"), base = i > 0 ? name.slice(0, i) : name;
+  const names = new Set([base, name]);
+  if (i > 0) for (const x of name.slice(i + 1).replace(/[）)].*$/, "").replace(/を含む$/, "").split(/[、,・]/)) names.add(x.trim());
+  const items = [];
+  for (const m of tvStockModels) if (names.has(m.name)) for (const it of m.items || []) items.push({ name: m.name, it });
+  title.textContent = `現在庫の ${name}：${items.length}台${tvStockAsOf ? `（${tvStockAsOf.slice(5).replace("-", "/")}時点）` : ""}`;
+  const dash = '<span class="tv-dim">—</span>';
+  rows.innerHTML = items.map(({ name: nm, it }) => `<tr>
+    <td>${h(it[0] || "")}</td><td class="car">${h(nm)}</td><td>${it[2] ? h(it[2]) : dash}</td>
+    <td class="n">${it[5] == null ? dash : Number(it[5]).toLocaleString()}</td><td>${it[4] ? h(it[4]) : dash}</td><td>${it[3] ? h(it[3]) : dash}</td>
+    <td class="n">${it[6] ? (Number(it[6]) / 10000).toFixed(1) + "万" : dash}</td></tr>`).join("") || '<tr><td colspan="7" class="tv-dim">現在庫はありません</td></tr>';
+}
+// 回転率のタブを押したとき：はじめの画面（月・車名のしぼり込み・並べ替え・グラフを元に戻す）
+function tvReset() {
+  tvMonth = null; tvSelKey = null;
+  if (typeof $("tvModelClear").onclick === "function") $("tvModelClear").onclick();
+  $("tvChartBody").scrollTop = 0;
+  loadTurnover();
+}
 
 showTab(location.hash.slice(1) || "ledger");
 

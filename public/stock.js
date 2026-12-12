@@ -399,3 +399,15 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".sk-search"))
 // ページを開き直したとき（#stock のまま）でも、すぐ読み込む
 if (!document.getElementById("tab-stock").hidden || location.hash === "#stock") loadStock();
 
+
+// 「在庫」タブを押したとき：はじめの画面（選んだ車種・入力・切替ボタンを元に戻す）
+function skReset() {
+  sk.sel = null; sk.chartFor = null; sk.view = "grid";
+  $("skQ").value = ""; $("skMk").value = ""; $("skPeriod").value = "3";
+  $("skMd").innerHTML = '<option value="">車種</option>'; $("skMd").disabled = true;
+  $("skSug").hidden = true;
+  for (const id of ["skBody", "skChart", "skPricePanel", "skSimilar"]) $(id).innerHTML = "";
+  skBtns();
+  if (sk.data) skInfo();
+  $("skQ").focus();
+}
