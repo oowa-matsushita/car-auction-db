@@ -616,6 +616,54 @@ function tvReset() {
   loadTurnover();
 }
 
+// ---------- 回転率タブの表：見出しを押すと 降順 ⇔ 昇順（車名ごとの表は専用の並べ替えがあるので除く） ----------
+function tvMakeSortable(table, skip = []) {
+  const body = table.tBodies[0], head = table.tHead && table.tHead.rows[0];
+  if (!body || !head) return;
+  const st = { col: -1, dir: "desc" };
+  const val = (tr, c) => {
+    const td = tr.cells[c];
+    if (!td) return null;
+    if (c === 0 && tr.dataset.month) return tr.dataset.month;
+    const t = td.textContent.replace(/\s+/g, " ").trim();
+    if (!t || /^[—\-－]+$/.test(t)) return null;
+    let m = /^(\d{1,2})\/(\d{1,2})$/.exec(t); if (m) return Number(m[1]) * 100 + Number(m[2]);
+    m = /^[\s¥+-]*([\d,]+(?:\.\d+)?)/.exec(t); if (m && !/^R\d/.test(t)) return parseFloat(m[1].replace(/,/g, ""));
+    return t;
+  };
+  let busy = false;
+  const apply = () => {
+    if (st.col < 0 || busy) return;
+    const rows = [...body.rows];
+    if (rows.length < 2 || rows.some((r) => r.cells.length < 2)) return;
+    const sign = st.dir === "asc" ? 1 : -1;
+    const sorted = rows.map((r, i) => ({ r, i, v: val(r, st.col) })).sort((a, b) => {
+      if (a.v == null && b.v == null) return a.i - b.i;
+      if (a.v == null) return 1; if (b.v == null) return -1; // 値が無いものはいつも最後
+      const c = typeof a.v === "number" && typeof b.v === "number" ? a.v - b.v : String(a.v).localeCompare(String(b.v), "ja");
+      return c ? c * sign : a.i - b.i;
+    });
+    if (sorted.every((x, i) => x.r === rows[i])) return; // もう並んでいれば何もしない（無限に描き直さない）
+    busy = true;
+    sorted.forEach((x) => body.appendChild(x.r));
+    setTimeout(() => { busy = false; }, 0);
+  };
+  const mark = () => [...head.cells].forEach((th, i) => { th.textContent = th.textContent.replace(/ [▼▲]$/, "") + (i === st.col ? (st.dir === "desc" ? " ▼" : " ▲") : ""); });
+  [...head.cells].forEach((th, i) => { if (skip.includes(i)) return; th.style.cursor = "pointer"; th.title = (th.title ? th.title + "\n" : "") + "押すと並べ替え（降順⇔昇順）"; });
+  head.addEventListener("click", (e) => {
+    const th = e.target.closest("th"); if (!th) return;
+    const i = [...head.cells].indexOf(th); if (i < 0 || skip.includes(i)) return;
+    if (st.col === i) st.dir = st.dir === "desc" ? "asc" : "desc"; else { st.col = i; st.dir = "desc"; }
+    mark(); apply();
+  });
+  // 表が描き直されても、選んだ並びを保つ
+  new MutationObserver(() => { if (!busy) apply(); }).observe(body, { childList: true });
+}
+tvMakeSortable($("tvRows").closest("table"), [6]);
+tvMakeSortable($("tvWeekRows").closest("table"));
+tvMakeSortable($("tvCarSoldTable"));
+tvMakeSortable($("tvCarStockTable"));
+
 showTab(location.hash.slice(1) || "ledger");
 
 // ---------- 仕入れ台帳：車の行にマウスを当てると、その車種の回転率と台粗利のグラフを出す ----------
