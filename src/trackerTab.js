@@ -7,7 +7,7 @@ const STYLE = `<style>
   #tab-tracker iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #eef1ef; }
 </style>`;
 
-const BUTTON = `<button data-tab="tracker">🚗 競合落品</button>`;
+const BUTTON = `<button data-tab="tracker" class="tb"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g stroke="#e0b38a"><path d="M13.5 3.5l7 7-3 3-7-7z" fill="#e0b38a" fill-opacity=".3"/><path d="M10.5 9.5L3.5 16.5l4 4 7-7"/><path d="M14 21h7" stroke="#e58aa0"/></g></svg><span class="tl">競合落品</span></button>`;
 
 const SECTION = `<section class="tab" id="tab-tracker" hidden>
   <iframe id="trackerFrame" title="競合落品トラッカー"></iframe>
