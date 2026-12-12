@@ -61,6 +61,7 @@ export const TURNOVER_ADDED_COLUMNS = [
   "ALTER TABLE sales_items ADD COLUMN cost INTEGER",
   "ALTER TABLE sales_items ADD COLUMN is_new INTEGER DEFAULT 0",
   "ALTER TABLE sales_items ADD COLUMN staff TEXT",
+  "ALTER TABLE sales_items ADD COLUMN first_reg TEXT",
   "ALTER TABLE sales_items ADD COLUMN grade TEXT",
   "ALTER TABLE sales_items ADD COLUMN mileage INTEGER",
   "ALTER TABLE sales_items ADD COLUMN color TEXT",
@@ -131,6 +132,7 @@ const SALES_FIELDS = {
   grade: ["グレード"],
   mileage: ["走行距離"],
   color: ["ボディー色"],
+  first_reg: ["初度", "初度登録", "初度登録年月"],
   cost: ["本体価格原価", "車輌本体原価", "車両本体原価"],
   discount: ["車両本体値引", "本体値引", "値引"],
   sales_amount: ["売上高"],
@@ -180,6 +182,8 @@ export function channelSql(ch) {
   return "AND COALESCE(channel,'') <> 'exclude'";
 }
 
+// 「令和08年05月」→「R08-05」（読めなければ空）
+function waToR(t) { const m = String(t || "").normalize("NFKC").match(/^\s*(令和|平成|昭和)\s*0*(\d{1,2})年\s*0*(\d{1,2})月/); return m ? `${{ 令和: "R", 平成: "H", 昭和: "S" }[m[1]]}${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null; }
 function parseSales(rows) {
   const iNo = rows[0].map(clean).findIndex((h) => SALES_FIELDS.slip_no.includes(h));
   const iDate = rows[0].map(clean).findIndex((h) => SALES_FIELDS.contract_date.includes(h));
@@ -207,6 +211,7 @@ function parseSales(rows) {
       stock_no: clean(get("stock_no")), chassis_no: clean(get("chassis_no")),
       customer: clean(get("customer")), fees: pos.fees ? toInt(get("fees")) : null, staff: pos.staff ? clean(get("staff")) || null : undefined,
       grade: pos.grade ? clean(get("grade")) || null : undefined, mileage: pos.mileage ? toInt(get("mileage")) : undefined, color: pos.color ? clean(get("color")) || null : undefined,
+      first_reg: pos.first_reg ? waToR(get("first_reg")) : undefined,
       cost: pos.cost ? toInt(get("cost")) || null : null,
     });
   }
@@ -615,18 +620,18 @@ export async function handleTurnover(request, env, url) {
           for (const r of list0) if (have.has(r.slip_no) && r.staff) stmts.push(db.prepare("UPDATE sales_items SET staff = ? WHERE month = ? AND slip_no = ? AND is_new = 1").bind(r.staff, mo, r.slip_no));
         }
         // 担当者の列が無いファイルで取り込み直しても、すでに入っている担当者は消さない
-        if (list.some((r) => r.staff === undefined || r.mileage === undefined)) {
-          const { results: sf } = await db.prepare("SELECT slip_no, staff, grade, mileage, color FROM sales_items WHERE month = ?").bind(mo).all();
+        if (list.some((r) => r.staff === undefined || r.mileage === undefined || r.first_reg === undefined)) {
+          const { results: sf } = await db.prepare("SELECT slip_no, staff, grade, mileage, color, first_reg FROM sales_items WHERE month = ?").bind(mo).all();
           const sm = new Map(sf.map((x) => [x.slip_no, x]));
-          for (const r of list) { const o = sm.get(r.slip_no) || {}; if (r.staff === undefined) r.staff = o.staff || null; if (r.grade === undefined) r.grade = o.grade || null; if (r.mileage === undefined) r.mileage = o.mileage ?? null; if (r.color === undefined) r.color = o.color || null; }
+          for (const r of list) { const o = sm.get(r.slip_no) || {}; if (r.staff === undefined) r.staff = o.staff || null; if (r.grade === undefined) r.grade = o.grade || null; if (r.mileage === undefined) r.mileage = o.mileage ?? null; if (r.color === undefined) r.color = o.color || null; if (r.first_reg === undefined) r.first_reg = o.first_reg || null; }
         }
         // append=1：月を丸ごと入れ替えず、ファイルの伝票だけ入れ替え／追加する（一部の日だけのCSV用）
         if (url.searchParams.get("append") === "1") {
           for (const r of list) if (r.slip_no) stmts.push(db.prepare("DELETE FROM sales_items WHERE month = ? AND slip_no = ? AND COALESCE(is_new, 0) = ?").bind(mo, r.slip_no, isNew));
         } else stmts.push(db.prepare("DELETE FROM sales_items WHERE month = ? AND COALESCE(is_new, 0) = ?").bind(mo, isNew));
         for (const r of list) {
-          stmts.push(db.prepare("INSERT INTO sales_items (month, slip_no, contract_date, delivery_date, car_name, price, discount, sales_amount, filename, stock_no, chassis_no, customer, channel, cost, is_new, staff, grade, mileage, color) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-            .bind(mo, r.slip_no, r.contract_date, r.delivery_date, r.car_name, r.price, r.discount, r.sales_amount, filename, r.stock_no, r.chassis_no, r.customer || null, salesChannel(r), r.cost, isNew, r.staff ?? null, r.grade ?? null, r.mileage ?? null, r.color ?? null));
+          stmts.push(db.prepare("INSERT INTO sales_items (month, slip_no, contract_date, delivery_date, car_name, price, discount, sales_amount, filename, stock_no, chassis_no, customer, channel, cost, is_new, staff, grade, mileage, color, first_reg) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+            .bind(mo, r.slip_no, r.contract_date, r.delivery_date, r.car_name, r.price, r.discount, r.sales_amount, filename, r.stock_no, r.chassis_no, r.customer || null, salesChannel(r), r.cost, isNew, r.staff ?? null, r.grade ?? null, r.mileage ?? null, r.color ?? null, r.first_reg ?? null));
         }
       }
       for (let i = 0; i < stmts.length; i += 200) await db.batch(stmts.slice(i, i + 200));
@@ -773,7 +778,7 @@ export async function handleTurnover(request, env, url) {
       const wa = (t) => { const m = String(t || "").normalize("NFKC").match(/^(令和|平成|昭和)\s*0*(\d{1,2})年\s*0*(\d{1,2})月/); return m ? `${{ 令和: "R", 平成: "H", 昭和: "S" }[m[1]]}${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : String(t || ""); };
       out.push({
         contract_date: r.contract_date, car_name: (r.car_name || "").split(/[▼■●★☆◇◆※□△▲]/)[0].trim() || inv?.car_name || "",
-        year: inv?.first_reg ? wa(inv.first_reg) : (veh?.year ? "R" + String(veh.year - 2018).padStart(2, "0") : ""),
+        year: r.first_reg || (inv?.first_reg ? wa(inv.first_reg) : (veh?.year ? "R" + String(veh.year - 2018).padStart(2, "0") : "")),
         mileage_km: r.mileage ?? inv?.mileage_km ?? veh?.mileage_km ?? null,
         color: r.color || inv?.color || veh?.color || "",
         grade: r.grade || inv?.grade || veh?.grade || "",
