@@ -557,6 +557,8 @@ function clearPanel() {
 }
 $("tvAllBtn").onclick = () => showChart(TV_ALL);
 
+// 色の表記：★から右（メモ）は出さない
+const tvColor = (c) => String(c ?? "").split(/[★☆]/)[0].trim();
 // その車の、選んでいる月に売れた車の一覧
 async function showCarSold(key) {
   const month = tvMonth;
@@ -572,9 +574,9 @@ async function showCarSold(key) {
   const dash = '<span class="tv-dim">—</span>';
   const man = (v) => (v == null ? dash : (v / 10000).toFixed(1) + "万");
   $("tvCarSoldRows").innerHTML = j.rows.map((r) => `<tr>
-    <td>${h(String(r.contract_date || "").slice(5).replace("-", "/"))}</td><td class="car">${h(r.car_name)}</td><td class="lk">${r.year ? h(r.year) : dash}</td>
+    <td>${h(String(r.contract_date || "").slice(5).replace("-", "/"))}</td><td class="car">${h(r.car_name)}</td><td class="lk">${r.grade ? h(r.grade) : dash}</td><td class="lk">${r.year ? h(r.year) : dash}</td>
     <td class="n lk">${r.mileage_km == null ? dash : r.mileage_km.toLocaleString()}</td>
-    <td class="lk">${r.color ? h(r.color) : dash}</td><td class="lk">${r.grade ? h(r.grade) : dash}</td>
+    <td class="lk">${tvColor(r.color) ? h(tvColor(r.color)) : dash}</td>
     <td class="n" title="${r.price == null ? "" : `本体価格（値引後・税込）${yen(r.price)}${r.discount ? `＝車両本体価格 ${yen(r.list_price)} − 値引 ${yen(-r.discount)}` : ""}`}">${man(r.price)}${r.discount && Math.abs(r.discount) >= 1000 ? `<div class="tv-dim" style="font-size:10px">値引 ${man(-r.discount)}</div>` : ""}</td>
     <td class="n" title="${r.cost == null ? "" : yen(r.cost)}">${man(r.cost)}</td>
     <td class="n" title="${r.gross == null ? "" : yen(r.gross)}"><b>${man(r.gross)}</b></td></tr>`).join("") || '<tr><td colspan="9" class="tv-dim">この月に売れた車はありません</td></tr>';
@@ -602,8 +604,8 @@ async function showCarStock(key) {
   title.textContent = `現在庫の ${name}：${items.length}台${tvStockAsOf ? `（${tvStockAsOf.slice(5).replace("-", "/")}時点）` : ""}`;
   const dash = '<span class="tv-dim">—</span>';
   rows.innerHTML = items.map(({ name: nm, it }) => `<tr>
-    <td>${h(it[0] || "")}</td><td class="car">${h(nm)}</td><td>${it[2] ? h(it[2]) : dash}</td>
-    <td class="n">${it[5] == null ? dash : Number(it[5]).toLocaleString()}</td><td>${it[4] ? h(it[4]) : dash}</td><td>${it[3] ? h(it[3]) : dash}</td>
+    <td>${h(it[0] || "")}</td><td class="car">${h(nm)}</td><td>${it[3] ? h(it[3]) : dash}</td><td>${it[2] ? h(it[2]) : dash}</td>
+    <td class="n">${it[5] == null ? dash : Number(it[5]).toLocaleString()}</td><td>${tvColor(it[4]) ? h(tvColor(it[4])) : dash}</td>
     <td class="n">${it[6] ? (Number(it[6]) / 10000).toFixed(1) + "万" : dash}</td></tr>`).join("") || '<tr><td colspan="7" class="tv-dim">現在庫はありません</td></tr>';
 }
 // 回転率のタブを押したとき：はじめの画面（月・車名のしぼり込み・並べ替え・グラフを元に戻す）
